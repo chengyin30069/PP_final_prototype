@@ -1,6 +1,7 @@
 import operator
 import torch
 from .build import load_extension
+from .ops import decode
 
 
 def validate(q, k, v, n_split):
@@ -73,4 +74,6 @@ def flash_decode(q, k, v, n_split=1):
     Supports GQA, D=64/128, S>=1. n_split is clamped to S. No mask,
     projections, RoPE, autograd or implicit attention fallback is performed.
     """
-    return Workspace(q, k, v, n_split).run()
+    if not torch.compiler.is_compiling():
+        validate(q, k, v, n_split)
+    return decode(q, k, v, n_split)

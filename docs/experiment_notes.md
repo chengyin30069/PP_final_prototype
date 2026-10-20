@@ -1,5 +1,7 @@
 # T4 MVP 驗證記錄
 
+此文件保存 Phase 0–3B 的歷史驗證；Phase 4–5 的最新驗證另見 [T4 Phase 4–5](t4_phase45.md)。
+
 驗證日期：2026-10-20。本次交付範圍為 Phase 0–3B，使用單張 Tesla T4（`CUDA_VISIBLE_DEVICES=0`），沒有使用第二張卡進行計算。Phase 4–6 均為 planned。
 
 使用者確認的規格選擇：以修剪後 prompt 最後一個 token 做 decode；同時保存嚴格 argmin 與最小延遲 2% 內的最少 Split；正式彙總維持各子集相同樣本數，樣本等權。2% 是實務門檻，沒有統計顯著性意義。

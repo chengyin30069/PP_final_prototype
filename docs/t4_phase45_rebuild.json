@@ -1,0 +1,16 @@
+{
+  "backends": {
+    "summary_byte_identical": true,
+    "figures_byte_identical": true,
+    "figure_count": 1,
+    "CUDA_VISIBLE_DEVICES": ""
+  },
+  "llm": {
+    "summary_byte_identical": true,
+    "figures_byte_identical": true,
+    "figure_count": 10,
+    "CUDA_VISIBLE_DEVICES": ""
+  },
+  "independent_interaction_formula_verified": true,
+  "resume_verified_stages": 19
+}

@@ -11,3 +11,5 @@ results/raw/*
 results/summary/*
 results/figures/*
 !**/.gitkeep
+
+results/runs/

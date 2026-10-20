@@ -1,6 +1,6 @@
 # Flash-Decoding T4 prototype
 
-依照 [pp_final_spec.md](pp_final_spec.md) 實作的單卡 CUDA C++17 prototype。範圍為 Phase 0–3B MVP：Unsplit、Split-KV + stable merge、數值測試、synthetic sweep、LongBench 真實 Qwen QKV capture、配對分析及離線繪圖。Phase 4–6 的方法比較、torch.compile、模型生成 E2E 與 RTX 3060 Ti 移植均為 **planned**，目前沒有完成宣稱或替代 stub。
+依照 [pp_final_spec.md](pp_final_spec.md) 實作的單卡 CUDA C++17 prototype。範圍為 Phase 0–5：Unsplit、Split-KV + stable merge、數值測試、LongBench 真實 Qwen QKV、方法比較、torch.compile、Qwen teacher-forced decode/E2E、因子分析及離線繪圖。Phase 6 的 RTX 3060 Ti 移植仍為 **planned**。
 
 正式輸入來自 LongBench v1，但本專案不評估 LongBench 任務分數。Synthetic 資料只用於 correctness 與 shape profiling。
 
@@ -118,10 +118,85 @@ Synthetic CSV 亦使用同樣流程，換成對應檔名即可。輸出包括 sa
 
 任何分析 group 都保留 GPU、shape、model、source、measurement mode、kernel version/hash 等 provenance，避免混合不同 kernel 或 sample 集合。`env.json` 另含 lockfile/config/source hashes、toolchain、GPU UUID 與 telemetry。
 
-所有主要 CLI 的既存輸出預設拒絕覆蓋；只有明確加 `--overwrite` 才會覆寫。CSV、manifest、activation 與圖等產物預設 Git-ignored；實際驗證記錄見 [docs/experiment_notes.md](docs/experiment_notes.md)。
+所有主要 CLI 的既存輸出預設拒絕覆蓋；只有明確加 `--overwrite` 才會覆寫。CSV、manifest、activation 與圖等產物預設 Git-ignored；最新實測記錄見 [T4 Phase 4–5](docs/t4_phase45.md)；先前 MVP 記錄見 [docs/experiment_notes.md](docs/experiment_notes.md)。
 
-## 後續方法組合（planned）
+## 一支腳本跑完 T4 metrics
 
-Phase 4 會加入 eager/SDPA 替代 baseline、dispatcher/FakeTensor registration 與 torch.compile 實測；Phase 5 才加入 A/B/C/D 因子比較、SDPA prefill + custom decode hybrid、固定步數 Qwen E2E。這些 CLI 尚未實作，因此目前不提供會誤導為可執行的命令。官方 FA2 不列為 T4 MVP 必測，3060 Ti 最後才處理。
+在 repo 根目錄執行：
 
-參考：[uv PyTorch index 設定](https://docs.astral.sh/uv/guides/integration/pytorch/)、[Flash-Decoding](https://pytorch.org/blog/flash-decoding/)、[官方 LongBench 資料](https://huggingface.co/datasets/zai-org/LongBench)、[Qwen2.5 模型](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)。
+```bash
+# 完整矩陣：九個 S、五個 LongBench 子集、各五筆、128 decode steps、五次 trial
+bash scripts/run_t4_metrics.sh --profile full --outdir results/runs/t4_full
+
+# 相同 metric 類別，縮成四個 S、兩個子集各一筆、128 decode steps、三次 trial
+bash scripts/run_t4_metrics.sh --profile quick --outdir results/runs/t4_quick
+
+# 最短整合測試：S=512、兩筆樣本、四步 decode、兩次 trial
+bash scripts/run_t4_metrics.sh --profile smoke --outdir results/runs/t4_smoke
+
+# 中斷後驗證 source/config/GPU identity 及既有輸出 hashes，再接續
+bash scripts/run_t4_metrics.sh --profile full --outdir results/runs/t4_full --resume
+```
+
+預設是 **full**；完整模型矩陣可能需要數小時，實際時間依 GPU、樣本可用性與編譯快取而變。Quick/smoke 仍執行所有 metric 類別，但不是 full 長度／樣本覆蓋。可透過 `--gpu 1` 選另一張實體 T4，子程序只會看見這張卡，使用 `cuda:0`。`--seq-lens`、`--subsets`、`--samples-per-subset`、`--generated-tokens`、`--trials`、`--n-split` 可明確覆寫設定；使用其他模型時也需指定該模型可用的 `--model-revision`。`--skip-tests` 是顯式略過測試，會寫入 run.json；預設會執行完整測試。
+
+腳本依序執行 locked uv sync、環境與 extension build、pytest、固定 LongBench manifest、真實 capture、synthetic 與 dataset-backed Split sweep、eager/SDPA/custom method benchmark、Qwen A–D/H0–H3、所有分析及圖表。輸出集中在指定 run directory：
+
+- `run.json`：完整命令、階段 exit code、耗時、GPU identity、source/config fingerprint、每個 artifact hash、各方法 status coverage 與 non-ok case 原因。
+- `logs/`：每個階段的 stdout/stderr；長階段每 30 秒顯示進度。
+- `manifests/`、`snapshots/`：該次實驗固定 token IDs、真實 QKV 及 index。
+- `raw/`：tests.xml、synthetic/split/backends/llm CSV 與各自 env.json。
+- `summary/`：sample-level、aggregate、cohort、interaction sample/trial/aggregate CSV。
+- `figures/`：原三圖、heatmap/stage/coverage、method latency、decode throughput、prefill/TTFT/E2E、2×2 bar、combined speedup 與 interaction ratio。
+
+既有 run directory 預設拒絕覆寫。`--resume` 只接受相同 source/config/GPU identity，並逐一驗證 output hash；成功階段直接沿用，失敗或不完整階段才重跑。若要改設定或程式碼，使用新目錄。`--stage-timeout-seconds` 可指定階段時間上限；預設不設限。中斷／timeout 會終止該階段的子程序群。
+
+顯存不足、缺少真實長樣本、模型 position limit 與 FA2 不支援皆保留明確 skipped/unavailable。預期的 case skip 只有在產物列數完整且沒有 failed 時，才能視為階段執行完畢；數值失敗、缺少檔案或程式異常會讓最終命令回傳非零。即使某個量測階段失敗，仍盡可能跑完其他階段並保存診斷，不能把 script 完成等同所有方法皆可用。`phase5_factorial_observed` 與 coverage 揭露是否取得真正四格資料。
+
+## Phase 4：方法與 compile 接入
+
+```bash
+CUDA_VISIBLE_DEVICES=0 uv run python benchmarks/bench_backends.py \
+  --snapshot-index data/manifests/qkv_snapshots.jsonl --n-split 16 \
+  --out results/raw/t4_backends.csv
+uv run python scripts/summarize_methods.py --kind kernel \
+  --input results/raw/t4_backends.csv --out results/summary/t4_backends.csv
+uv run python scripts/plot_method_interaction.py \
+  --input results/summary/t4_backends.csv --outdir results/figures/backends
+```
+
+比較 custom Unsplit、固定 N Split、model-style FP16 eager attention、強制 SDPA math／efficient；官方 FA2 留 unavailable。FP32 oracle 是獨立數值參考。GQA repeat/layout conversion 都在 method 計時內。Custom output/scratch 重用；eager/SDPA 的公開 API 會分配 output，因此記錄此 allocation 差異。SDPA 使用官方 backend context 強制選擇，並以 profiler 觀察實際 dispatched operator；custom 路徑也驗證實際 CUDA kernel。
+
+`flashdecoding::decode` 使用 PyTorch dispatcher 註冊 functional CUDA op，附 FakeTensor implementation；底層仍呼叫同一 CUDA C++ extension。公開 `flash_decode` 可被 fullgraph compile 捕捉，沒有隱藏 SDPA fallback。編譯只會最佳化不透明 op 周邊；不會重新編譯其 CUDA body。
+
+## Phase 5：Qwen 與合法組合
+
+```bash
+CUDA_VISIBLE_DEVICES=0 uv run python benchmarks/bench_llm.py \
+  --manifest data/manifests/longbench_v1_qwen25_1p5b.jsonl \
+  --variants A B C D H0 H1 H2 H3 --n-split 16 \
+  --generated-tokens 128 --warmup 2 --repeats 1 --trials 5 \
+  --out results/raw/t4_llm.csv
+uv run python scripts/summarize_methods.py --kind llm \
+  --input results/raw/t4_llm.csv --out results/summary/t4_llm.csv
+uv run python scripts/plot_method_interaction.py \
+  --input results/summary/t4_llm.csv --outdir results/figures/llm
+```
+
+依使用者確認，A/H0、B/H1、C/H2、D/H3 是同一配置的別名，raw 每次獨立測量只記一列，`aliases` 與 `measurement_id` 揭露對應，不將它們當成兩組獨立證據。A/C decode 都用強制 SDPA efficient，B/D 都用相同固定 N 的自製 op。四組 prefill 全部是相同官方 Qwen SDPA efficient 路徑。
+
+Compile scope 為 decode 的 **decoder layer + final norm/LM head 區域編譯**，`fullgraph=True,dynamic=True`，不使用 CUDA Graph；Inductor 設定 `emulate_precision_casts=True`，保留 eager 的中間 FP16 轉型點以控制模型數值誤差。Prefill、embedding 和 rotary table 計算保持 eager。區域函式可跨各層重用編譯圖，避免整個模型一次編譯的成本；各層 projection、post-RoPE Q/K、GQA、MLP、residual 與 norm 都是真實模型權重。四組使用相同 functional DynamicCache append 與全部 layout conversion；cache 長度真的成長，沒有用 padding/static KV 代替。
+
+先以官方 Qwen 取得參考 greedy 序列，量測時四組以相同 token 序列 teacher-force 固定步數，關閉 EOS 提前停止；每步仍計算整個模型、LM head、argmax。這是 **teacher-forced model-only E2E**，包含 S−1 prefill 與 G 次 decode；排除 tokenization、輸入 H2D 及最後結果 CPU copies，不是自由生成或任務分數。首次 decode 的 KV 長度為 S，最後為 S+G−1；超出模型 position limit 明確 skipped。每份 env 保存參考 input/output token IDs 與 hash。
+
+GPU Events 報 prefill、decode、ms/token、tokens/s、TTFT（prefill 加第一步 decode）、E2E；另報同步 wall E2E。為逐步驗證，量測過程保留 hidden/logits 至整段 decode 結束，再於計時外和官方模型比對，這些驗證輸出的保留會增加峰值顯存。
+
+Attention gate 維持 `atol=rtol=0.02`。使用者另外確認模型 sanity gate：每 token 的 hidden **及** logits 相對 L2 誤差最大值 ≤0.005，cosine 最小值 ≥0.9999，且不得有非有限值。保留 max/mean absolute error、相對 L2、cosine 及 argmax 一致率；argmax 不作額外通過條件。CLI 可用 `--model-nrmse-tol` 與 `--model-cosine-min` 明確調整，raw 記錄門檻，不混合不同政策。
+
+每個 compiled region 禁止 graph break 後 fallback。保存 FX node targets、自製 op node 數、實際 op call 數、profiler CUDA kernel 證據、graph count、額外 specialization 與穩態 trial 重編譯。初始 cache layout 與 grow 後 layout 可能產生不同 specialization，需在 warmup 完成；若 timed trial 仍重編譯，該 trial 標 unavailable。`compile_recompiles=max(graph_count−2,0)` 表示第一個 layer/head region 之外的額外 specialization，並非 runtime fallback 次數。
+
+Cold-start 欄位只在第一次 generation 觸發新 graph 編譯時記錄該次 wall time（含正常推論與結果複製）；沒有新編譯時為 0。另保存所有 case 的 first-generation wall time、累積 backend compile milliseconds。Cold-start 是一次觀察，雖然列在各 trial 的 metadata，不可當成多次獨立 cold-start 測量。
+
+Interaction 分別用 decode ms/token 與 E2E 計算 `(T_B*T_C)/(T_A*T_D)`；先對每 sample 彙總 trial median 再配對，跨樣本維持子集平衡與共同 cohort。保存 single/combined speedup、independence expectation、interaction ratio、三種絕對時間節省、sample 與 trial dispersion。未取得完整 A–D 時不產生虛構 interaction，圖中顯示 N/A。未做統計顯著性或 held-out selector 宣稱。
+
+參考：[PyTorch custom op 與 FakeTensor](https://docs.pytorch.org/tutorials/advanced/python_custom_ops.html)、[uv PyTorch index 設定](https://docs.astral.sh/uv/guides/integration/pytorch/)、[Flash-Decoding](https://pytorch.org/blog/flash-decoding/)、[官方 LongBench 資料](https://huggingface.co/datasets/zai-org/LongBench)、[Qwen2.5 模型](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)。
