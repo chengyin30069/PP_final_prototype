@@ -1,0 +1,11 @@
+seq_lens: [256, 512, 1024, 2048, 4096, 8192, 16384]
+splits: [1, 2, 4, 8, 16, 32, 64]
+batch: 1
+heads_q: 12
+heads_kv: 2
+head_dim: 128
+seed: 42
+warmup: 50
+repeats: 200
+trials: 5
+measurement: cuda_event

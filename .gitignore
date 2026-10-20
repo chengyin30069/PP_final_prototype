@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.cache/
+data/manifests/*
+!data/manifests/.gitkeep
+data/tokens/
+data/snapshots/
+results/raw/*
+results/summary/*
+results/figures/*
+!**/.gitkeep

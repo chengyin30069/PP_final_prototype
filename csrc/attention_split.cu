@@ -1,0 +1,12 @@
+#include "kernels.cuh"
+void launch_split(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n) {
+    auto stream=c10::cuda::getCurrentCUDAStream();
+    int B=q.size(0), H=q.size(1), Hkv=k.size(1), S=k.size(2);
+    int grid_y = n < 65535 ? n : 65535;
+    dim3 grid(B*H,grid_y,(n+grid_y-1)/grid_y);
+    if (q.size(3)==64)
+        attention_kernel<64,true><<<grid,128,0,stream>>>((half*)q.data_ptr(),(half*)k.data_ptr(),(half*)v.data_ptr(),nullptr,m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),H,Hkv,S,n);
+    else
+        attention_kernel<128,true><<<grid,128,0,stream>>>((half*)q.data_ptr(),(half*)k.data_ptr(),(half*)v.data_ptr(),nullptr,m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),H,Hkv,S,n);
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+}
