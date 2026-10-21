@@ -12,9 +12,11 @@ from .reference import attention_reference, error_metrics
 
 
 def validate_manifest_row(row):
+    if row.get('status') != 'ok':
+        raise ValueError(row.get('skip_reason','Capture requires a usable sample'))
+    if not row.get('sample_id'):
+        raise ValueError('Capture requires an official sample ID')
     ids = row['token_ids']
-    if row['status'] != 'ok' or not row.get('sample_id'):
-        raise ValueError('Capture requires an official usable sample')
     if len(ids) != row['target_seq_len'] or token_hash(ids) != row['prompt_sha256']:
         raise ValueError('Manifest token IDs do not match target/hash')
     if row['prefill_tokens'] != len(ids)-1 or row['decode_tokens'] != 1:
@@ -75,7 +77,7 @@ def capture_sdpa(attention, hkv):
 
 
 @torch.inference_mode()
-def capture_prompt(model, row, layer, device):
+def capture_prompt(model, row, layer, device,numerical_checks=True):
     from transformers.cache_utils import DynamicCache
     from torch.nn.attention import sdpa_kernel, SDPBackend
     from . import flash_decode
@@ -108,23 +110,27 @@ def capture_prompt(model, row, layer, device):
         raise ValueError('Observed KV length differs from target S')
     if not torch.equal(k, cache.key_cache[layer]) or not torch.equal(v, cache.value_cache[layer]):
         raise ValueError('SDPA capture differs from actual KV cache')
-    expected = attention_reference(q, k, v)
-    gates = {'sdpa': error_metrics(state['sdpa_output'], expected)}
-    for n in (1, 8):
-        gates[str(n)] = error_metrics(flash_decode(q, k, v, n), expected)
-    if not all(g['valid'] for g in gates.values()):
-        raise ValueError(f'Capture correctness gate failed: {gates}')
-    hidden = output.last_hidden_state
-    logits = model.lm_head(hidden[:, -1:])
-    if not torch.isfinite(hidden).all() or not torch.isfinite(logits).all():
-        raise ValueError('Model produced nonfinite hidden states/logits')
+    gates={};hidden_finite=logits_finite=None
+    if numerical_checks:
+        expected = attention_reference(q, k, v)
+        gates = {'sdpa': error_metrics(state['sdpa_output'], expected)}
+        for n in (1, 8):
+            gates[str(n)] = error_metrics(flash_decode(q, k, v, n), expected)
+        if not all(g['valid'] for g in gates.values()):
+            raise ValueError(f'Capture correctness gate failed: {gates}')
+        hidden = output.last_hidden_state
+        logits = model.lm_head(hidden[:, -1:])
+        hidden_finite=bool(torch.isfinite(hidden).all());logits_finite=bool(torch.isfinite(logits).all())
+        if not hidden_finite or not logits_finite:
+            raise ValueError('Model produced nonfinite hidden states/logits')
     metadata = dict(observed_kv_tokens=k.shape[-2], layer_index=layer,
                     estimated_additional_bytes=estimated_additional_bytes,
                     capture_boundary='Qwen2SdpaAttention.post_rope_sdpa',
                     prefill_backend='sdpa_efficient', decode_backend='sdpa_efficient',
                     cache_verified=True, correctness=gates,
                     qkv_sha256={name: tensor_hash(state[name]) for name in ('q','k','v')},
-                    hidden_finite=True, logits_finite=True,
+                    hidden_finite=hidden_finite, logits_finite=logits_finite,
+                    numerical_checks='enabled' if numerical_checks else 'disabled',
                     model_config=dict(heads_q=config.num_attention_heads, heads_kv=config.num_key_value_heads,
                                       head_dim=config.hidden_size//config.num_attention_heads,
                                       num_hidden_layers=config.num_hidden_layers,

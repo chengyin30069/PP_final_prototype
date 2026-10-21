@@ -17,7 +17,8 @@ EXTRA=['compile_graph_count','compile_recompiles','compile_custom_op_nodes','com
        'prefill_latency_ms','decode_latency_ms','decode_ms_per_token','tokens_per_second','ttft_ms',
        'e2e_latency_ms','e2e_wall_ms','logits_max_abs_error','logits_mean_abs_error',
        'hidden_max_abs_error','hidden_mean_abs_error','argmax_agreement',
-       'hidden_relative_l2_max','logits_relative_l2_max','hidden_cosine_min','logits_cosine_min','model_nrmse_tol','model_cosine_min','warmup_generations','steady_repeats','trial_recompiles','n_split','estimated_additional_bytes']
+       'hidden_relative_l2_max','logits_relative_l2_max','hidden_cosine_min','logits_cosine_min','model_nrmse_tol','model_cosine_min','warmup_generations','steady_repeats','trial_recompiles','n_split','estimated_additional_bytes',
+       'model_gate_failed_metrics','model_gate_reduction_dtype']
 
 
 def load_snapshot(row,device):

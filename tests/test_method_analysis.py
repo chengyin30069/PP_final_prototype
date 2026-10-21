@@ -59,3 +59,30 @@ def test_model_gate_does_not_accept_different_vectors():
     hidden=torch.ones(1,2,16);logits=torch.ones(1,2,32);pred=torch.zeros(1,2,dtype=torch.long)
     assert agreement((hidden,logits,pred),(hidden,logits,pred))['valid']
     assert not agreement((hidden,-logits,pred),(hidden,logits,pred))['valid']
+
+
+def test_explicit_no_gate_timings_keep_factorial_metrics_without_claiming_validity():
+    raw=pd.DataFrame(rows())
+    raw['valid']=False;raw['numerical_checks']='disabled';raw['measurement_eligible']=True
+    tables=summarize_methods(raw,'llm')
+    assert len(tables['summary'])==4
+    assert (tables['interactions'].interaction_ratio_median==1.25).all()
+    assert set(tables['interactions'].numerical_checks)=={'disabled'}
+    raw['numerical_checks']='enabled'
+    assert (summarize_methods(raw,'llm')['summary'].sample_count==0).all()
+
+
+def test_supplementary_long_context_keeps_pairing_and_failed_rows_excluded():
+    from flashdecoding.subsets import per_subset
+    short=rows()
+    long=[dict(r,target_seq_len=16384,balanced_cohort=False) for r in short if r['dataset_subset']=='qasper']
+    missing=[dict(r,target_seq_len=16384,balanced_cohort=False,status='skipped',valid=False,sample_key='',sample_id='')
+             for r in short if r['dataset_subset']=='multi_news']
+    raw=pd.DataFrame(short+long+missing)
+    formal=summarize_methods(raw,'llm')['summary']
+    assert (formal[formal.target_seq_len==16384].sample_count==0).all()
+    supplementary=per_subset(raw,'llm')
+    point=supplementary['interactions'][supplementary['interactions'].target_seq_len==16384]
+    assert set(point.dataset_subset)=={'qasper'}
+    assert (point.interaction_ratio_median==1.25).all()
+    assert not raw[raw.target_seq_len==16384].balanced_cohort.any()

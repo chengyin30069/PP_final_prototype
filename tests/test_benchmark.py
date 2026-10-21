@@ -43,3 +43,16 @@ def test_preflight_skip_is_a_record_not_a_zero_time(tmp_path):
     assert not rows.valid.any()
     assert rows.skip_reason.str.contains('conservative_memory_preflight').all()
     assert rows.total_latency_us.isna().all()
+
+
+def test_cli_can_measure_without_running_numerical_gate(tmp_path):
+    path=tmp_path/'no_gate.csv'
+    result=subprocess.run([sys.executable,str(ROOT/'benchmarks/bench_kernel.py'),
+        '--preset','synthetic_quick','--input-source','synthetic_test','--seq-lens','129',
+        '--splits','1','2','--warmup','1','--repeats','2','--trials','1','--skip-numerical-checks','--out',str(path)],
+        capture_output=True,text=True,cwd=ROOT)
+    assert result.returncode==0,result.stdout+result.stderr
+    rows=pd.read_csv(path)
+    assert (rows.status=='ok').all() and rows.measurement_eligible.all()
+    assert not rows.valid.any() and rows.max_abs_error.isna().all()
+    assert (rows.numerical_checks=='disabled').all()

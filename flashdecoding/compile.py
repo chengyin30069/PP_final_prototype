@@ -13,8 +13,10 @@ class CompileTracker:
         targets = [str(n.target) for n in gm.graph.nodes if n.op == 'call_function']
         self.graphs.append(dict(nodes=len(list(gm.graph.nodes)), custom_ops=sum('flashdecoding.decode' in t for t in targets), targets=targets))
         start=time.perf_counter()
-        # Preserve the FP16 rounding points of eager Qwen operations rather
-        # than letting fusion silently elide intermediate precision casts.
+        # Request the eager FP16 rounding points. This reduces precision-cast
+        # elision but is not a bitwise-equivalence guarantee: isolated fused
+        # RoPE still differs on our T4/PyTorch 2.5.1 stack. Model gates remain
+        # mandatory; see docs/model_numerics.md for the controlled diagnosis.
         import torch._inductor.config as config
         with config.patch(emulate_precision_casts=True):
             result=lookup_backend('inductor')(gm,example_inputs)

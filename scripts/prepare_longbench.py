@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from flashdecoding.io import check_output, sha256_file, token_hash, write_jsonl
+from flashdecoding.progress import Progress
 
 TEMPLATE = 'Context:\n{context}\n\nInput:\n{input}\n\nResponse:'
 
@@ -37,6 +38,8 @@ def main():
     if min(a.seq_lens) < 2 or a.samples_per_subset < 1:
         p.error('Capture recipe requires S>=2 and positive sample count')
     check_output(a.out, a.overwrite)
+    progress=Progress(len(a.subsets)+1,unit='subsets/manifest',label='prepare')
+    progress.set(detail='resolving tokenizer and dataset revisions')
     api = HfApi()
     ds_sha = api.repo_info(a.dataset_repo, repo_type='dataset', revision=a.dataset_revision).sha
     tok_sha = api.repo_info(a.model, revision=a.tokenizer_revision).sha
@@ -45,12 +48,15 @@ def main():
     archive_hash = sha256_file(archive)
     by_subset = {}
     with zipfile.ZipFile(archive) as z:
-        for subset in a.subsets:
+        for subset_index,subset in enumerate(a.subsets):
             names = [n for n in z.namelist() if n.endswith('/'+subset+'.jsonl') or n == subset+'.jsonl']
             if len(names) != 1:
                 raise ValueError(f'Expected exactly one official {subset}.jsonl; found {names}')
             candidates = []
-            for line in z.read(names[0]).decode().splitlines():
+            lines=z.read(names[0]).decode().splitlines()
+            for sample_index,line in enumerate(lines):
+                if sample_index%16==0:
+                    progress.set(subset_index+sample_index/max(len(lines),1),detail=f'tokenizing {subset} sample {sample_index+1}/{len(lines)}')
                 r = json.loads(line)
                 if not r.get('_id'):
                     raise ValueError(f'Official ID missing in {subset}')
@@ -59,6 +65,7 @@ def main():
             if len({r['sample_id'] for r in candidates}) != len(candidates):
                 raise ValueError(f'Duplicate official IDs in {subset}')
             by_subset[subset] = candidates
+            progress.set(subset_index+1,detail=f'{subset} tokenized {len(candidates)} samples')
     rows = []
     for s in sorted(set(a.seq_lens)):
         selected = {sub: select_bucket(c, s, a.samples_per_subset, a.seed) for sub, c in by_subset.items()}
@@ -82,7 +89,9 @@ def main():
             if len(candidates) < a.samples_per_subset:
                 rows.append(dict(base, status='skipped', skip_reason='insufficient_samples',
                                  sample_id=None, sample_key=None, balanced_cohort=False))
+    progress.set(detail='writing fixed manifest and shortage records')
     write_jsonl(a.out, rows, a.overwrite)
+    progress.finish()
     print(json.dumps(dict(manifest=a.out, dataset_revision=ds_sha, tokenizer_revision=tok_sha,
                           rows=len(rows), usable=sum(r['status']=='ok' for r in rows)), indent=2))
 

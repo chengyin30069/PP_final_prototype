@@ -23,6 +23,7 @@ def main():
     factors=Path(a.interactions) if a.interactions else Path(a.input).with_name(Path(a.input).stem+'_interactions.csv')
     inter=pd.read_csv(factors,keep_default_na=False) if factors.exists() and factors.stat().st_size>2 else pd.DataFrame()
     group_keys=[k for k in GROUP if k!='target_seq_len']
+    group_keys += [k for k in ['aggregation_scope','dataset_subset','numerical_checks'] if k in df.columns]
     for group_index,(_,group) in enumerate(df.groupby(group_keys,dropna=False,sort=False)):
         first=group.iloc[0];llm=first.input_source=='longbench_e2e'
         lengths=sorted(json.loads(first.requested_seq_lens))
@@ -30,11 +31,14 @@ def main():
                f'B/Hq/Hkv/D={first.batch}/{first.heads_q}/{first.heads_kv}/{first.head_dim}\n'
                f'model={str(first.model_revision)[:12]} | {first.measurement_mode} | '
                f'n={group.sample_count.min()}–{group.sample_count.max()} | git={str(first.git_commit)[:12]}\n'
-               f'{first.timestamp} | {first.kernel_version}')
+               f'{first.timestamp} | {first.kernel_version}'
+               + (f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
         def save(fig,ax,name,ylabel):
             path=check_output(outdir/f'{first.run_id}_{group_index}_{name}.png',a.overwrite)
             ax.set_title(title,fontsize=8);ax.set_xlabel('Attended KV tokens S at first decode')
-            ax.set_ylabel(ylabel);ax.set_xscale('log',base=2);ax.set_xticks(lengths,labels=[str(s) for s in lengths])
+            ax.set_ylabel(ylabel);ax.set_xlim(min(lengths)/1.25,max(lengths)*1.25);ax.set_xscale('log',base=2);ax.set_xticks(lengths,labels=[str(s) for s in lengths])
+            if not (group.sample_count.astype(int)>0).any():
+                ax.text(.5,.5,'N/A: no valid common balanced cohort',ha='center',transform=ax.transAxes)
             ax.grid(alpha=.2);ax.legend(fontsize=8);fig.tight_layout();fig.savefig(path,dpi=150);plt.close(fig);print(path)
         metric_plots=[('decode_ms_per_token','latency_vs_context_by_method','Decode ms/token'),
                       ('tokens_per_second','decode_tokens_per_second_vs_context','Decode tokens/s'),

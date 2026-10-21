@@ -36,6 +36,16 @@ def test_paired_statistics_and_two_split_policies():
     assert (samples.trial_count==3).all()
 
 
+def test_timings_without_numerical_gate_are_explicitly_eligible():
+    raw=pd.DataFrame(make_rows())
+    raw['valid']=False;raw['numerical_checks']='disabled';raw['measurement_eligible']=True
+    agg,_,_=summarize(raw)
+    assert len(agg)==3 and (agg.sample_count==4).all()
+    assert not raw.valid.any()
+    raw['numerical_checks']='enabled'
+    assert summarize(raw)[0].empty
+
+
 def test_failures_rebalance_subsets_without_changing_sample_pairing():
     rows=make_rows()
     for row in rows:
@@ -86,3 +96,20 @@ def test_missing_context_remains_in_plot_domain():
     agg,_,_=summarize(pd.DataFrame(rows+missing))
     assert set(agg.target_seq_len)=={512}
     assert set(agg.requested_seq_lens)=={'[512, 2048]'}
+
+
+def test_long_context_supplement_does_not_change_formal_balancing():
+    from flashdecoding.subsets import per_subset
+    short=make_rows()
+    long=[dict(r,target_seq_len=16384,balanced_cohort=False) for r in short if r['dataset_subset']=='qasper']
+    missing=[dict(r,target_seq_len=16384,balanced_cohort=False,status='skipped',valid=False,sample_key='',sample_id='')
+             for r in short if r['dataset_subset']=='multi_news']
+    raw=pd.DataFrame(short+long+missing)
+    formal,_,_=summarize(raw)
+    assert set(formal.target_seq_len)=={512}
+    supplementary=per_subset(raw,'split')['summary']
+    points=supplementary[supplementary.target_seq_len==16384]
+    assert set(points.dataset_subset)=={'qasper'}
+    assert (points.sample_count==2).all()
+    assert (points.aggregation_scope=='per_subset_supplementary').all()
+    assert not raw[raw.target_seq_len==16384].balanced_cohort.any()

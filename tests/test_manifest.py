@@ -37,3 +37,9 @@ def test_no_accidental_overwrite(tmp_path):
         check_output(p)
     assert p.read_text() == 'original'
     assert check_output(p,True) == p
+
+
+def test_shortage_placeholder_has_a_clear_reason_not_token_ids_keyerror():
+    row=dict(status='skipped',skip_reason='insufficient_samples',sample_id=None,target_seq_len=32768)
+    with pytest.raises(ValueError,match='insufficient_samples'):
+        validate_manifest_row(row)

@@ -11,13 +11,14 @@ def main():
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
-    from flashdecoding.analysis import CONTEXT,truth
+    from flashdecoding.analysis import CONTEXT,truth,eligible_measurements
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--raw',required=True);p.add_argument('--summary',required=True)
     p.add_argument('--outdir',required=True);p.add_argument('--overwrite',action='store_true')
     a=p.parse_args()
     summary=pd.read_csv(a.summary,keep_default_na=False);raw=pd.read_csv(a.raw,keep_default_na=False)
     columns=[k for k in CONTEXT if k!='target_seq_len']
+    columns += ['numerical_checks'] if 'numerical_checks' in summary else []
     for i,(_,group) in enumerate(summary.groupby(columns,dropna=False,sort=False)):
         first=group.iloc[0];lengths=json.loads(first.requested_seq_lens);splits=sorted(group.requested_n_split.unique())
         title=(f'{first.input_source} | {first.gpu_name} {str(first.gpu_uuid)[:16]} | {first["dtype"]} | '
@@ -44,10 +45,10 @@ def main():
         save(fig,'stage_breakdown')
         selected=raw
         for key in columns:selected=selected[selected[key].astype(str)==str(first[key])]
-        successful=selected[(selected.status=='ok')&truth(selected.valid)]
+        successful=selected[(selected.status=='ok')&eligible_measurements(selected)]
         counts=successful.groupby('target_seq_len').sample_key.nunique().reindex(lengths,fill_value=0)
         fig,ax=plt.subplots(figsize=(10,7));x=np.arange(len(lengths))
-        ax.bar(x,counts,label='valid distinct samples');ax.set_xticks(x,labels=lengths)
+        ax.bar(x,counts,label='measured distinct samples');ax.set_xticks(x,labels=lengths)
         ax.set_xlabel('Attended KV tokens S');ax.set_ylabel('Valid sample count')
         if first.input_source=='longbench_qkv':
             unique=successful.drop_duplicates(['sample_key','target_seq_len']).copy()

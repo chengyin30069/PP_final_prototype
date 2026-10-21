@@ -72,7 +72,7 @@ def prefill(model,ids):
 
 
 @torch.inference_mode()
-def reference_sequence(model,ids,steps):
+def reference_sequence(model,ids,steps,progress_callback=None,collect_outputs=True):
     """Untimed HF reference: S-1 prefill, last prompt token then greedy tokens."""
     cache,_,_=prefill(model,ids[:,:-1])
     token=ids[:,-1:]
@@ -83,12 +83,16 @@ def reference_sequence(model,ids,steps):
         h=output.last_hidden_state
         l=model.lm_head(h)
         token=l[:,-1].argmax(dim=-1,keepdim=True)
-        hidden.append(h.cpu());logits.append(l.cpu());predictions.append(token.cpu())
-    return torch.cat(inputs,dim=1),torch.cat(hidden,dim=1),torch.cat(logits,dim=1),torch.cat(predictions,dim=1)
+        if collect_outputs:
+            hidden.append(h.cpu());logits.append(l.cpu())
+        predictions.append(token.cpu())
+        if progress_callback and ((i+1)%16==0 or i+1==steps):progress_callback(i+1,steps)
+    return (torch.cat(inputs,dim=1),torch.cat(hidden,dim=1) if collect_outputs else None,
+            torch.cat(logits,dim=1) if collect_outputs else None,torch.cat(predictions,dim=1))
 
 
 @torch.inference_mode()
-def generation(model,runner,ids,inputs):
+def generation(model,runner,ids,inputs,collect_outputs=True):
     """Timed model-only teacher-forced generation, excluding tokenization/H2D.
 
     The first attended KV length is S and the final is S+G-1. Hidden states,
@@ -107,7 +111,9 @@ def generation(model,runner,ids,inputs):
     for i in range(steps):
         h,l=runner.step(tokens[i],cache,positions[i])
         p=l[:,-1].argmax(dim=-1,keepdim=True)
-        hidden.append(h);logits.append(l);predictions.append(p)
+        if collect_outputs:
+            hidden.append(h);logits.append(l)
+        predictions.append(p)
         if i==0:events[2].record()
     events[3].record();events[3].synchronize()
     wall_ms=(time.perf_counter()-wall)*1000
@@ -117,25 +123,45 @@ def generation(model,runner,ids,inputs):
                  decode_ms_per_token=decode_ms/steps,tokens_per_second=steps*1000/decode_ms,
                  ttft_ms=events[0].elapsed_time(events[2]),e2e_latency_ms=events[0].elapsed_time(events[3]),
                  e2e_wall_ms=wall_ms,kv_tokens_start=ids.shape[1],kv_tokens_end=cache.key_cache[0].shape[2])
-    return (torch.cat(hidden,dim=1).cpu(),torch.cat(logits,dim=1).cpu(),torch.cat(predictions,dim=1).cpu()),metrics
+    return (torch.cat(hidden,dim=1).cpu() if collect_outputs else None,
+            torch.cat(logits,dim=1).cpu() if collect_outputs else None,torch.cat(predictions,dim=1).cpu()),metrics
+
+
+def token_vector_metrics(actual,expected):
+    """Per-token diagnostics in FP64 on CPU, outside model timing.
+
+    Vocabulary-sized FP32 norm/dot reductions can noticeably underestimate
+    cosine similarity, even for identical vectors. Do not use model precision
+    for the reduction that decides whether model precision is acceptable.
+    """
+    if actual.shape!=expected.shape:raise ValueError('Sanity gate tensor shape mismatch')
+    x=actual.to(device='cpu',dtype=torch.float64)
+    reference=expected.to(device='cpu',dtype=torch.float64)
+    reference_norm=torch.linalg.vector_norm(reference,dim=-1)
+    actual_norm=torch.linalg.vector_norm(x,dim=-1)
+    relative=torch.linalg.vector_norm(x-reference,dim=-1)/reference_norm.clamp_min(1e-12)
+    cosine=((x*reference).sum(dim=-1)/(actual_norm*reference_norm).clamp_min(1e-24)).clamp(-1,1)
+    cosine=torch.where((reference_norm==0)&(actual_norm==0),torch.ones_like(cosine),cosine)
+    return relative,cosine
 
 
 def agreement(actual,expected,nrmse_tol=.005,cosine_min=.9999):
     h,l,p=actual;rh,rl,rp=expected
     hd=(h.float()-rh.float()).abs();ld=(l.float()-rl.float()).abs()
     def normalized(x,reference):
-        x=x.float();reference=reference.float()
-        reference_norm=torch.linalg.vector_norm(reference,dim=-1)
-        actual_norm=torch.linalg.vector_norm(x,dim=-1)
-        relative=torch.linalg.vector_norm(x-reference,dim=-1)/reference_norm.clamp_min(1e-12)
-        cosine=F.cosine_similarity(x,reference,dim=-1,eps=1e-12)
-        cosine=torch.where((reference_norm==0)&(actual_norm==0),torch.ones_like(cosine),cosine)
+        relative,cosine=token_vector_metrics(x,reference)
         return relative.max().item(),cosine.min().item()
     hr,hc=normalized(h,rh);lr,lc=normalized(l,rl)
-    finite=bool(torch.isfinite(h).all() and torch.isfinite(l).all())
+    finite=bool(torch.isfinite(h).all() and torch.isfinite(l).all() and torch.isfinite(rh).all() and torch.isfinite(rl).all())
     valid=finite and max(hr,lr)<=nrmse_tol and min(hc,lc)>=cosine_min
+    failed=[]
+    if not finite:failed.append('nonfinite')
+    for name,value,passed in [('hidden_relative_l2_max',hr,hr<=nrmse_tol),('logits_relative_l2_max',lr,lr<=nrmse_tol),
+                              ('hidden_cosine_min',hc,hc>=cosine_min),('logits_cosine_min',lc,lc>=cosine_min)]:
+        if not passed:failed.append(name)
     return dict(valid=bool(valid),hidden_max_abs_error=hd.max().item(),hidden_mean_abs_error=hd.mean().item(),
                 logits_max_abs_error=ld.max().item(),logits_mean_abs_error=ld.mean().item(),
                 hidden_relative_l2_max=hr,logits_relative_l2_max=lr,hidden_cosine_min=hc,logits_cosine_min=lc,
                 nonfinite_count=int((~torch.isfinite(h)).sum()+(~torch.isfinite(l)).sum()),
-                argmax_agreement=(p==rp).float().mean().item())
+                argmax_agreement=(p==rp).float().mean().item(),
+                model_gate_failed_metrics='|'.join(failed),model_gate_reduction_dtype='float64')

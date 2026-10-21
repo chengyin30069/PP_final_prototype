@@ -14,21 +14,29 @@ def truth(series):
     return series.astype(str).str.lower().isin(['true','1'])
 
 
+def eligible_measurements(raw):
+    """Numerical validity and permission to include a timing are separate."""
+    checked=truth(raw.valid)
+    if 'numerical_checks' not in raw or 'measurement_eligible' not in raw:return checked
+    return checked | ((raw.numerical_checks=='disabled') & truth(raw.measurement_eligible))
+
+
 def summarize(raw):
     raw = raw.copy().fillna('')
     for name in CONTEXT:
         if name not in raw:
             raise ValueError(f'Missing provenance/grouping column {name}')
     requested_lengths = json.dumps(sorted(raw.target_seq_len.astype(int).unique().tolist()))
-    good = raw[(raw.status == 'ok') & truth(raw.valid)].copy()
+    group_columns=CONTEXT+(['numerical_checks'] if 'numerical_checks' in raw else [])
+    good = raw[(raw.status == 'ok') & eligible_measurements(raw)].copy()
     traceable = ((good.input_source != 'longbench_qkv') |
                  ((good.sample_id != '') & (good.sample_key != '') & (good.prompt_sha256 != '') &
                   (good.model_revision != '') & (good.dataset_revision != '') & (good.tokenizer_revision != '')))
     good = good[traceable]
     good = good[pd.to_numeric(good.total_latency_us, errors='coerce').gt(0)]
     samples, aggregates, reports = [], [], []
-    for values, context_raw in raw.groupby(CONTEXT, dropna=False, sort=False):
-        context = dict(zip(CONTEXT, values))
+    for values, context_raw in raw.groupby(group_columns, dropna=False, sort=False):
+        context = dict(zip(group_columns, values))
         context_good = good
         for name, value in context.items():
             context_good = context_good[context_good[name] == value]

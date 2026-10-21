@@ -21,6 +21,7 @@ def main():
     a = p.parse_args()
     df = pd.read_csv(a.input, keep_default_na=False)
     group_cols = [c for c in CONTEXT if c != 'target_seq_len']
+    group_cols += [c for c in ['aggregation_scope','dataset_subset','numerical_checks'] if c in df.columns]
     for idx, (_, group) in enumerate(df.groupby(group_cols, dropna=False, sort=False)):
         first = group.iloc[0]
         stem = f'{first.run_id}_{idx}'
@@ -32,7 +33,8 @@ def main():
                 f'B/Hq/Hkv/D={first.batch}/{first.heads_q}/{first.heads_kv}/{first.head_dim}\n'
                 f'{first.measurement_mode} | n={group.sample_count.min()}–{group.sample_count.max()} samples/S | '
                 f'model={str(first.model_revision)[:12] or "N/A"} | git={str(first.git_commit)[:12]}\n'
-                f'{first.timestamp} | kernel={first.kernel_version}')
+                f'{first.timestamp} | kernel={first.kernel_version}'
+                + (f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
         lengths = sorted(json.loads(first.requested_seq_lens))
         fig1, ax1 = plt.subplots(figsize=(10,7))
         fig2, ax2 = plt.subplots(figsize=(10,7))
@@ -57,7 +59,11 @@ def main():
         for fig,ax,ylabel,path in [(fig1,ax1,'Latency (µs)',paths['latency_vs_context']),
                                   (fig2,ax2,'Paired speedup vs N=1',paths['speedup_vs_context']),
                                   (fig3,ax3,'Requested split count',paths['optimal_split_vs_context'])]:
+            ax.set_xlim(min(lengths)/1.25,max(lengths)*1.25)
             ax.set_xscale('log',base=2)
+            measured=set(group.target_seq_len.astype(int))
+            for missing in sorted(set(lengths)-measured):
+                ax.text(missing,.02,'N/A',ha='center',fontsize=7,transform=ax.get_xaxis_transform())
             ax.set_xticks(lengths,labels=[str(s) for s in lengths])
             ax.set_xlabel('Attended KV tokens S')
             ax.set_ylabel(ylabel)

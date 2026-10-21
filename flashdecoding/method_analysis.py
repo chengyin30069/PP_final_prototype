@@ -3,7 +3,7 @@ import hashlib
 import json
 import numpy as np
 import pandas as pd
-from .analysis import truth
+from .analysis import truth,eligible_measurements
 
 GROUP=['run_id','timestamp','git_commit','gpu_name','gpu_uuid','measurement_mode','input_source','dtype',
        'batch','heads_q','heads_kv','head_dim','model_id','model_revision','dataset_revision','tokenizer_revision',
@@ -38,9 +38,10 @@ def summarize_methods(raw,kind):
     primary='decode_ms_per_token' if kind=='llm' else 'total_latency_us'
     lengths=json.dumps(sorted(raw.target_seq_len.astype(int).unique().tolist()))
     samples=[];summaries=[];reports=[];factor_samples=[];factor_trials=[]
-    for values,rows in raw.groupby(GROUP,dropna=False,sort=False):
-        context=dict(zip(GROUP,values))
-        good=rows[(rows.status=='ok')&truth(rows.valid)&(rows.sample_id!='')&
+    group_columns=GROUP+(['numerical_checks'] if 'numerical_checks' in raw else [])
+    for values,rows in raw.groupby(group_columns,dropna=False,sort=False):
+        context=dict(zip(group_columns,values))
+        good=rows[(rows.status=='ok')&eligible_measurements(rows)&(rows.sample_id!='')&
                   (rows.model_revision!='')&(rows.dataset_revision!='')&(rows.tokenizer_revision!='')&
                   (rows.prompt_sha256!='')].copy()
         good=good[pd.to_numeric(good[primary],errors='coerce').gt(0)]
@@ -106,7 +107,7 @@ def summarize_methods(raw,kind):
     factor_summary=[]
     fs=pd.DataFrame(factor_samples);ft=pd.DataFrame(factor_trials)
     if not fs.empty:
-        keys=GROUP+['metric','sample_cohort']
+        keys=group_columns+['metric','sample_cohort']
         for values,rows in fs.groupby(keys,dropna=False,sort=False):
             r=dict(zip(keys,values));r['sample_count']=len(rows)
             for metric in interaction(1,1,1,1):
