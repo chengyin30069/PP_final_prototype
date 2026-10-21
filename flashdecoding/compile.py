@@ -4,7 +4,8 @@ import torch
 
 
 class CompileTracker:
-    def __init__(self):
+    def __init__(self,inductor_options=None):
+        self.inductor_options=inductor_options or {}
         self.graphs = []
         self.compile_wall_ms = 0.0
 
@@ -15,10 +16,10 @@ class CompileTracker:
         start=time.perf_counter()
         # Request the eager FP16 rounding points. This reduces precision-cast
         # elision but is not a bitwise-equivalence guarantee: isolated fused
-        # RoPE still differs on our T4/PyTorch 2.5.1 stack. Model gates remain
-        # mandatory; see docs/model_numerics.md for the controlled diagnosis.
+        # RoPE still differs on our T4/PyTorch 2.5.1 stack. Speed experiments
+        # disable numeric gates and report PPL/MMLU separately.
         import torch._inductor.config as config
-        with config.patch(emulate_precision_casts=True):
+        with config.patch(emulate_precision_casts=True,**self.inductor_options):
             result=lookup_backend('inductor')(gm,example_inputs)
         self.compile_wall_ms+=(time.perf_counter()-start)*1000
         return result
@@ -29,7 +30,7 @@ class CompileTracker:
 
     def report(self):
         from torch._dynamo.utils import counters
-        return dict(emulate_precision_casts=True,compile_graph_count=len(self.graphs),compile_backend_ms=self.compile_wall_ms,
+        return dict(emulate_precision_casts=True,inductor_options=self.inductor_options,compile_graph_count=len(self.graphs),compile_backend_ms=self.compile_wall_ms,
                     compile_graph_breaks=sum(counters['graph_break'].values()),
                     compile_custom_op_nodes=sum(g['custom_ops'] for g in self.graphs),
                     graphs=self.graphs)

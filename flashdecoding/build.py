@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [ROOT / 'csrc' / f for f in ('bindings.cpp', 'attention_unsplit.cu', 'attention_split.cu', 'attention_merge.cu')]
 FLAGS = ['-O3', '-std=c++17']
 CUDA_FLAGS = FLAGS + ['-lineinfo']
-KERNEL_VERSION = 't4-tile32-warpdot-v2'
+KERNEL_VERSION = 't4-tile32-runtime-d-v3'
 
 @functools.lru_cache(maxsize=1)
 def load_extension():

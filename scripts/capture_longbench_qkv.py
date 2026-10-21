@@ -10,6 +10,7 @@ from flashdecoding.progress import Progress
 
 def main():
     import torch
+    from flashdecoding.models import load_model,full_attention_layers,head_dim
     from huggingface_hub import HfApi
     from transformers import AutoModelForCausalLM
     from flashdecoding.capture import capture_prompt, resolve_layer
@@ -42,8 +43,7 @@ def main():
     # Load failure is represented for every requested case rather than hiding them.
     model, load_error = None, None
     try:
-        model = AutoModelForCausalLM.from_pretrained(a.model, revision=sha, torch_dtype=torch.float16,
-                                                   attn_implementation='sdpa').eval().to(a.device)
+        model = load_model(a.model,sha,a.device)
         layer = resolve_layer(model.config, a.layer)
     except Exception as exc:
         load_error = f'{type(exc).__name__}: {exc}'

@@ -39,6 +39,12 @@ def output_step(hidden,norm,lm_head):
 
 
 class DecodeRunner:
+    def __new__(cls,model,custom=False,compiled=False,n_split=16):
+        if model.config.model_type=='qwen3_5_text':
+            from .qwen35 import Qwen35DecodeRunner
+            return Qwen35DecodeRunner(model,custom,compiled,n_split)
+        return super().__new__(cls)
+
     def __init__(self,model,custom=False,compiled=False,n_split=16):
         if model.config.model_type!='qwen2' or model.config.use_sliding_window:
             raise ValueError('Only full-attention Qwen2/Qwen2.5 supported')
@@ -64,8 +70,8 @@ class DecodeRunner:
 
 @torch.inference_mode()
 def prefill(model,ids):
-    from transformers.cache_utils import DynamicCache
-    cache=DynamicCache()
+    from .models import new_cache
+    cache=new_cache(model)
     output=model.model(input_ids=ids,past_key_values=cache,use_cache=True,return_dict=True)
     hidden=output.last_hidden_state[:,-1:]
     return cache,hidden,None
@@ -122,7 +128,7 @@ def generation(model,runner,ids,inputs,collect_outputs=True):
     metrics=dict(prefill_latency_ms=prefill_ms,decode_latency_ms=decode_ms,
                  decode_ms_per_token=decode_ms/steps,tokens_per_second=steps*1000/decode_ms,
                  ttft_ms=events[0].elapsed_time(events[2]),e2e_latency_ms=events[0].elapsed_time(events[3]),
-                 e2e_wall_ms=wall_ms,kv_tokens_start=ids.shape[1],kv_tokens_end=cache.key_cache[0].shape[2])
+                 e2e_wall_ms=wall_ms,kv_tokens_start=ids.shape[1],kv_tokens_end=cache.get_seq_length())
     return (torch.cat(hidden,dim=1).cpu() if collect_outputs else None,
             torch.cat(logits,dim=1).cpu() if collect_outputs else None,torch.cat(predictions,dim=1).cpu()),metrics
 

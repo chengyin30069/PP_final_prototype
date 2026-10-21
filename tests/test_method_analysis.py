@@ -86,3 +86,23 @@ def test_supplementary_long_context_keeps_pairing_and_failed_rows_excluded():
     assert set(point.dataset_subset)=={'qasper'}
     assert (point.interaction_ratio_median==1.25).all()
     assert not raw[raw.target_seq_len==16384].balanced_cohort.any()
+
+
+def test_available_subset_overview_preserves_factorial_pairing_and_scope():
+    import json
+    short=rows()
+    long=[dict(r,target_seq_len=16384,balanced_cohort=False) for r in short if r['dataset_subset']=='qasper']
+    missing=[dict(r,target_seq_len=16384,status='skipped',valid=False,sample_key='',sample_id='')
+             for r in short if r['dataset_subset']=='multi_news']
+    raw=pd.DataFrame(short+long+missing)
+    tables=summarize_methods(raw,'llm','available-subsets')
+    points=tables['summary'][tables['summary'].target_seq_len==16384]
+    assert set(points.method)==set('ABCD')
+    assert (points.sample_count==2).all() and points.sample_cohort.nunique()==1
+    assert json.loads(points.iloc[0].subset_sample_counts)=={'qasper':2}
+    factors=tables['interactions']
+    assert set(factors.aggregation_scope)=={'available_subsets_balanced'}
+    assert (factors.interaction_ratio_median==1.25).all()
+    raw.loc[(raw.target_seq_len==16384)&(raw.sample_key=='qasper-0')&(raw.variant=='D'),'reference_tokens_sha256']='different'
+    points=summarize_methods(raw,'llm','available-subsets')['summary']
+    assert (points[points.target_seq_len==16384].sample_count==1).all()

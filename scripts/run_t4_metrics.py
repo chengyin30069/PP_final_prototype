@@ -47,6 +47,7 @@ def main():
     p.add_argument('--no-progress',action='store_true',help='disable live display; progress JSON is still saved')
     p.add_argument('--progress-interval',type=float,default=10,help='seconds between progress lines when redirected')
     p.add_argument('--profile',choices=PROFILES,default='full')
+    p.add_argument('--python-executable',default=os.environ.get('FLASHDECODING_PYTHON'),help='use a prepared interpreter without uv syncing the primary environment')
     p.add_argument('--outdir',help='new run directory; existing requires --resume')
     p.add_argument('--gpu',default=os.environ.get('CUDA_VISIBLE_DEVICES','0'),help='one physical index or UUID')
     p.add_argument('--resume',action='store_true')
@@ -100,10 +101,10 @@ def main():
     report=json.loads(report_path.read_text()) if a.resume else dict(config=config,fingerprint=fingerprint,stages={},pipeline_completed=False)
     if report['fingerprint']!=fingerprint:p.error('Configuration/source changed; use a new run directory')
     env=dict(os.environ,CUDA_VISIBLE_DEVICES=a.gpu,TORCH_CUDA_ARCH_LIST='7.5',TOKENIZERS_PARALLELISM='false')
-    env['PATH']=str(Path(uv).parent)+os.pathsep+env.get('PATH','')
+    env['PATH']=str(Path(a.python_executable).parent if a.python_executable else Path(uv).parent)+os.pathsep+env.get('PATH','')
     def save():report_path.write_text(json.dumps(report,indent=2)+'\n')
     save()
-    stage_number=0;stage_total=29-int(a.skip_tests)
+    stage_number=0;stage_total=36-int(a.skip_tests)
     def run(name,args,outputs,critical=False):
         nonlocal stage_number
         stage_number+=1
@@ -111,8 +112,8 @@ def main():
         previous=report['stages'].get(name)
         if a.resume and previous and previous.get('accepted',previous['returncode']==0) and previous.get('artifacts') and all(Path(path).exists() and digest(path)==sha for path,sha in previous['artifacts'].items()):
             print(f'RESUME verified {stage_label}',flush=True);return True
-        command=[uv,'run','python',*args]
-        if name=='sync':command=[uv,'sync','--locked']
+        command=[a.python_executable,*args] if a.python_executable else [uv,'run','python',*args]
+        if name=='sync':command=[a.python_executable,'-c','import torch, transformers; print(torch.__version__, transformers.__version__)'] if a.python_executable else [uv,'sync','--locked']
         if a.resume and name in ['quality_ppl','quality_mmlu']:
             if (outputs[0]/'metadata.json').exists():command.append('--resume')
         elif a.resume and any(flag in args for flag in ['--out','--out-index','--outdir']):
@@ -209,6 +210,7 @@ def main():
                  '--input-source',source,'--seq-lens',*map(str,cfg['lengths']),*kernel_defaults,'--out',str(raw)]
             if source=='longbench_qkv':cmd+=['--snapshot-index',str(index)]
             if a.model.endswith('0.5B-Instruct'):cmd+=['--heads-q','14','--head-dim','64']
+            elif a.model=='Qwen/Qwen3.5-4B':cmd+=['--heads-q','16','--heads-kv','4','--head-dim','256']
             run(name,cmd,[raw,raw.with_suffix('.env.json')])
             if raw.exists():
                 summary=out/'summary'/f'{name}.csv'
@@ -235,6 +237,18 @@ def main():
                 sub_outputs=[sub]+[sub.with_name(sub.stem+'_'+suffix+extension) for suffix,extension in [('samples','.csv'),('cohorts','.json'),('interactions','.csv'),('interactions_samples','.csv'),('interactions_trials','.csv')]]
                 if run(name+'_by_subset_summary',['scripts/summarize_methods.py','--kind',kind,'--input',str(raw),'--out',str(sub),'--by-subset'],sub_outputs):
                     run(name+'_by_subset_plots',['scripts/plot_method_interaction.py','--input',str(sub),'--outdir',str(out/'figures'/(name+'_by_subset'))],[out/'figures'/(name+'_by_subset')])
+        # The overview must expose measured 16K/32K data even where one of the
+        # five original subsets has no documents long enough for a strict cohort.
+        for name,kind in [('split',None),('backends','kernel'),('llm','llm')]:
+            raw=out/'raw'/f'{name}.csv';summary=out/'summary'/f'{name}_available.csv'
+            if not raw.exists():continue
+            args=['scripts/summarize.py'] if kind is None else ['scripts/summarize_methods.py','--kind',kind]
+            args+=['--input',str(raw),'--out',str(summary),'--cohort-policy','available-subsets']
+            companions=[summary.with_name(summary.stem+'_samples.csv'),summary.with_suffix('.cohorts.json')] if kind is None else [summary.with_name(summary.stem+'_'+suffix+extension) for suffix,extension in [('samples','.csv'),('cohorts','.json'),('interactions','.csv'),('interactions_samples','.csv'),('interactions_trials','.csv')]]
+            if run(name+'_available_summary',args,[summary,*companions]):
+                plot='scripts/plot_context_sweep.py' if kind is None else 'scripts/plot_method_interaction.py'
+                run(name+'_available_plots',[plot,'--input',str(summary),'--outdir',str(out/'figures'/(name+'_available'))],[out/'figures'/(name+'_available')])
+        run('results_overview',['scripts/report_results.py','--run',str(out)],[out/'RESULTS.md'])
         for task in ['ppl','mmlu']:
             run('quality_'+task,['benchmarks/evaluate_quality.py','--prepared',str(quality_input),'--task',task,
                 '--ppl-context',str(quality['ppl_context']),'--ppl-stride',str(quality['ppl_stride']),

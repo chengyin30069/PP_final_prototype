@@ -48,8 +48,10 @@ def encode_choices(tokenizer,prompt):
 
 
 def empty_cache(model,device):
-    cache=DynamicCache();c=model.config
-    shape=(1,c.num_key_value_heads,0,c.hidden_size//c.num_attention_heads)
+    from .models import new_cache,head_dim
+    cache=new_cache(model);c=model.config
+    if c.model_type=='qwen3_5_text':return cache
+    shape=(1,c.num_key_value_heads,0,head_dim(c))
     for i in range(c.num_hidden_layers):
         cache.update(torch.empty(shape,device=device,dtype=model.dtype),torch.empty(shape,device=device,dtype=model.dtype),i)
     return cache
@@ -58,6 +60,14 @@ def empty_cache(model,device):
 def fork_cache(cache):
     # DecodeRunner replaces cache entries using torch.cat; it never mutates the
     # underlying K/V tensors. Separate lists therefore suffice for branching.
+    if hasattr(cache,'conv_states'):
+        import copy
+        result=copy.copy(cache)
+        result.key_cache=list(cache.key_cache);result.value_cache=list(cache.value_cache)
+        # DeltaNet mutates convolution state in place; branches must own it.
+        result.conv_states=[x.clone() if x is not None else None for x in cache.conv_states]
+        result.recurrent_states=[x.clone() if x is not None else None for x in cache.recurrent_states]
+        return result
     result=DynamicCache()
     result.key_cache=list(cache.key_cache);result.value_cache=list(cache.value_cache)
     result._seen_tokens=cache._seen_tokens

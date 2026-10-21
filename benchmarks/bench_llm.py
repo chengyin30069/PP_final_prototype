@@ -15,6 +15,7 @@ ALIASES={'A':'A','B':'B','C':'C','D':'D','H0':'A','H1':'B','H2':'C','H3':'D'}
 
 def main():
     import torch
+    from flashdecoding.models import load_model,full_attention_layers,head_dim
     from torch.nn.attention import sdpa_kernel,SDPBackend
     from transformers import AutoModelForCausalLM
     from huggingface_hub import HfApi
@@ -68,9 +69,11 @@ def main():
     progress.set(detail='resolving/loading model')
     model=None;load_error=None
     try:
-        model=AutoModelForCausalLM.from_pretrained(a.model,revision=sha,torch_dtype=torch.float16,
-                                                  attn_implementation='sdpa').eval().to(a.device)
+        model=load_model(a.model,sha,a.device)
     except Exception as exc:load_error=f'{type(exc).__name__}: {exc}'
+    if model is not None:
+        exp.env['attention_scope']=dict(full_attention_layer_indices=full_attention_layers(model.config),custom_replaces='full_attention_only',linear_attention_layers_preserved=model.config.num_hidden_layers-len(full_attention_layers(model.config)))
+        if model.config.model_type=='qwen3_5_text':torch._dynamo.config.cache_size_limit=256
     runners={v:DecodeRunner(model,v in ('B','D'),v in ('C','D'),a.n_split) for v in variants} if model else {}
     rng=random.Random(a.seed)
     cases=read_jsonl(a.manifest)
@@ -100,11 +103,11 @@ def main():
                     if case['tokenizer_id']!=a.model:raise ValueError('Manifest tokenizer/model mismatch')
                     c=model.config;last=case['target_seq_len']+a.generated_tokens-1
                     if last>c.max_position_embeddings:raise MemoryError('Generation exceeds max_position_embeddings')
-                    estimate=4*c.num_hidden_layers*c.num_key_value_heads*last*(c.hidden_size//c.num_attention_heads)
+                    estimate=4*len(full_attention_layers(c))*c.num_key_value_heads*last*(head_dim(c))
                     estimate+=32*case['target_seq_len']*c.hidden_size+4*case['target_seq_len']*c.intermediate_size
                     estimate+=8*a.generated_tokens*(c.vocab_size+c.hidden_size)
                     base.update(estimated_additional_bytes=estimate,heads_q=c.num_attention_heads,heads_kv=c.num_key_value_heads,
-                                head_dim=c.hidden_size//c.num_attention_heads,prefill_backend='sdpa_efficient')
+                                head_dim=head_dim(c),prefill_backend='sdpa_efficient')
                     if estimate>torch.cuda.mem_get_info(a.device)[0]*.9:raise MemoryError('llm_memory_preflight')
                     ids=torch.tensor([case['token_ids']],device=a.device)
                     print(f'reference S={case["target_seq_len"]} sample={case["sample_id"]}',flush=True)
@@ -143,7 +146,7 @@ def main():
                             proof=sorted({event.key for event in prof.key_averages()})
                             calls=call_count()-before
                             if variant in ('B','D'):
-                                if calls!=c.num_hidden_layers or not any('attention_kernel' in k for k in proof):
+                                if calls!=len(full_attention_layers(c)) or not any('attention_kernel' in k or 'attention_runtime_kernel' in k for k in proof):
                                     raise RuntimeError('Custom CUDA path was not actually executed in every layer')
                             elif not any('_scaled_dot_product_efficient_attention' in k or '_efficient_attention_forward' in k for k in proof):
                                 raise RuntimeError('Locked SDPA efficient backend not observed')

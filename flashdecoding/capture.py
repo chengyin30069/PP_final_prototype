@@ -30,6 +30,13 @@ def tensor_hash(tensor):
 
 
 def resolve_layer(config, layer):
+    from .models import full_attention_layers
+    eligible=full_attention_layers(config)
+    if hasattr(config,'layer_types'):
+        if layer=='middle':return min(eligible,key=lambda i:abs(i-config.num_hidden_layers//2))
+        if layer=='early':return eligible[0]
+        if layer=='late':return eligible[-1]
+        if int(layer) not in eligible:raise ValueError('Capture layer must be full_attention')
     if layer == 'middle':
         return config.num_hidden_layers // 2
     if layer == 'early':
@@ -59,8 +66,8 @@ def capture_sdpa(attention, hkv):
             if mask is not None and not bool((mask == 0).all()):
                 raise ValueError('Decode mask restricts tokens; unmasked kernel not equivalent')
             groups = q.shape[1] // hkv
-            kg, vg = k[:, ::groups], v[:, ::groups]
-            if not torch.equal(kg.repeat_interleave(groups, dim=1), k) or not torch.equal(vg.repeat_interleave(groups, dim=1), v):
+            kg, vg = (k,v) if k.shape[1]==hkv else (k[:, ::groups],v[:, ::groups])
+            if k.shape[1]!=hkv and (not torch.equal(kg.repeat_interleave(groups, dim=1), k) or not torch.equal(vg.repeat_interleave(groups, dim=1), v)):
                 raise ValueError('Unexpected GQA repeat layout')
             state.update(q=q.detach().contiguous().clone(), k=kg.detach().contiguous().clone(),
                          v=vg.detach().contiguous().clone(), sdpa_output=out.detach().clone())
@@ -78,25 +85,25 @@ def capture_sdpa(attention, hkv):
 
 @torch.inference_mode()
 def capture_prompt(model, row, layer, device,numerical_checks=True):
-    from transformers.cache_utils import DynamicCache
+    from .models import new_cache,head_dim,full_attention_layers
     from torch.nn.attention import sdpa_kernel, SDPBackend
     from . import flash_decode
     validate_manifest_row(row)
     config = model.config
-    if config.model_type != 'qwen2' or config.use_sliding_window:
+    if config.model_type not in ['qwen2','qwen3_5_text'] or getattr(config,'use_sliding_window',False):
         raise ValueError('Only full-attention Qwen2.5 is supported')
     if row['target_seq_len'] > config.max_position_embeddings:
         raise ValueError('Target S exceeds model max_position_embeddings')
     s = row['target_seq_len']
-    d = config.hidden_size // config.num_attention_heads
-    cache_bytes = 4*config.num_hidden_layers*config.num_key_value_heads*s*d
+    d = head_dim(config)
+    cache_bytes = 4*len(full_attention_layers(config))*config.num_key_value_heads*s*d
     temporary_bytes = 32*s*config.hidden_size + 4*s*config.intermediate_size
     estimated_additional_bytes = cache_bytes + temporary_bytes
     free_bytes, _ = torch.cuda.mem_get_info(device)
     if estimated_additional_bytes > free_bytes*.9:
         raise MemoryError(f'conservative_capture_preflight: estimated additional {estimated_additional_bytes} bytes, free {free_bytes}')
     ids = torch.tensor([row['token_ids']], device=device)
-    cache = DynamicCache()
+    cache = new_cache(model)
     # Force and record a T4-supported official SDPA backend; avoid a silent
     # auto-dispatch change or the O(S²) materialization of the math backend.
     with sdpa_kernel(SDPBackend.EFFICIENT_ATTENTION):
@@ -125,14 +132,14 @@ def capture_prompt(model, row, layer, device,numerical_checks=True):
             raise ValueError('Model produced nonfinite hidden states/logits')
     metadata = dict(observed_kv_tokens=k.shape[-2], layer_index=layer,
                     estimated_additional_bytes=estimated_additional_bytes,
-                    capture_boundary='Qwen2SdpaAttention.post_rope_sdpa',
+                    capture_boundary=type(model.model.layers[layer].self_attn).__name__+'.post_rope_sdpa',
                     prefill_backend='sdpa_efficient', decode_backend='sdpa_efficient',
                     cache_verified=True, correctness=gates,
                     qkv_sha256={name: tensor_hash(state[name]) for name in ('q','k','v')},
                     hidden_finite=hidden_finite, logits_finite=logits_finite,
                     numerical_checks='enabled' if numerical_checks else 'disabled',
                     model_config=dict(heads_q=config.num_attention_heads, heads_kv=config.num_key_value_heads,
-                                      head_dim=config.hidden_size//config.num_attention_heads,
+                                      head_dim=head_dim(config),
                                       num_hidden_layers=config.num_hidden_layers,
                                       max_position_embeddings=config.max_position_embeddings))
     return {name: state[name].cpu() for name in ('q','k','v')}, metadata

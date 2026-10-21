@@ -34,7 +34,8 @@ def main():
                 f'{first.measurement_mode} | n={group.sample_count.min()}–{group.sample_count.max()} samples/S | '
                 f'model={str(first.model_revision)[:12] or "N/A"} | git={str(first.git_commit)[:12]}\n'
                 f'{first.timestamp} | kernel={first.kernel_version}'
-                + (f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
+                + (' | AVAILABLE-SUBSET BALANCED; composition varies with S' if first.get('aggregation_scope')=='available_subsets_balanced'
+                   else f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
         lengths = sorted(json.loads(first.requested_seq_lens))
         fig1, ax1 = plt.subplots(figsize=(10,7))
         fig2, ax2 = plt.subplots(figsize=(10,7))
@@ -64,7 +65,11 @@ def main():
             measured=set(group.target_seq_len.astype(int))
             for missing in sorted(set(lengths)-measured):
                 ax.text(missing,.02,'N/A',ha='center',fontsize=7,transform=ax.get_xaxis_transform())
-            ax.set_xticks(lengths,labels=[str(s) for s in lengths])
+            labels=[str(s) for s in lengths]
+            if first.get('aggregation_scope')=='available_subsets_balanced':
+                coverage=group.drop_duplicates('target_seq_len').set_index('target_seq_len')
+                labels=[f'{s}\nn={int(coverage.loc[s,"sample_count"])}\nsubsets={int(coverage.loc[s,"cohort_subset_count"])}' if s in coverage.index else f'{s}\nN/A' for s in lengths]
+            ax.set_xticks(lengths,labels=labels,fontsize=8)
             ax.set_xlabel('Attended KV tokens S')
             ax.set_ylabel(ylabel)
             ax.set_title(desc,fontsize=9)

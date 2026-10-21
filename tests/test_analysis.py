@@ -113,3 +113,26 @@ def test_long_context_supplement_does_not_change_formal_balancing():
     assert (points.sample_count==2).all()
     assert (points.aggregation_scope=='per_subset_supplementary').all()
     assert not raw[raw.target_seq_len==16384].balanced_cohort.any()
+
+
+def test_available_subset_overview_restores_real_long_context_with_paired_splits():
+    import json
+    short=make_rows()
+    long=[dict(r,target_seq_len=16384,balanced_cohort=False) for r in short if r['dataset_subset']=='qasper']
+    missing=[dict(r,target_seq_len=16384,balanced_cohort=False,status='skipped',valid=False,sample_key='',sample_id='')
+             for r in short if r['dataset_subset']=='multi_news']
+    raw=pd.DataFrame(short+long+missing)
+    assert set(summarize(raw)[0].target_seq_len)=={512}
+    agg,samples,reports=summarize(raw,'available-subsets')
+    points=agg[agg.target_seq_len==16384]
+    assert set(points.requested_n_split)=={1,2,4}
+    assert (points.sample_count==2).all() and points.sample_cohort.nunique()==1
+    assert (points.cohort_subset_count==1).all()
+    assert json.loads(points.iloc[0].subset_sample_counts)=={'qasper':2}
+    assert reports[-1]['expected_subsets']==['multi_news','qasper']
+    assert reports[-1]['active_subsets']==['qasper']
+    # Missing even one split excludes the entire sample from all paired points.
+    raw.loc[(raw.target_seq_len==16384)&(raw.sample_key=='qasper-0')&(raw.requested_n_split==4),'status']='failed'
+    points=summarize(raw,'available-subsets')[0]
+    assert (points[points.target_seq_len==16384].sample_count==1).all()
+    assert not raw[raw.target_seq_len==16384].balanced_cohort.any()

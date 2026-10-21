@@ -19,7 +19,7 @@ def decode(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, n_split: int) -> t
 def _decode_fake(q, k, v, n_split):
     torch._check(q.ndim == 4 and k.ndim == 4 and v.ndim == 4)
     torch._check(q.shape[2] == 1)
-    torch._check(q.shape[-1] == 64 or q.shape[-1] == 128)
+    torch._check(q.shape[-1] > 0)
     torch._check(n_split > 0)
     torch._check(q.shape[0] == k.shape[0])
     torch._check(q.shape[-1] == k.shape[-1])

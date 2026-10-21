@@ -32,11 +32,15 @@ def main():
                f'model={str(first.model_revision)[:12]} | {first.measurement_mode} | '
                f'n={group.sample_count.min()}–{group.sample_count.max()} | git={str(first.git_commit)[:12]}\n'
                f'{first.timestamp} | {first.kernel_version}'
-               + (f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
+               + (' | AVAILABLE-SUBSET BALANCED; composition varies with S' if first.get('aggregation_scope')=='available_subsets_balanced'
+                  else f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
         def save(fig,ax,name,ylabel):
             path=check_output(outdir/f'{first.run_id}_{group_index}_{name}.png',a.overwrite)
             ax.set_title(title,fontsize=8);ax.set_xlabel('Attended KV tokens S at first decode')
             ax.set_ylabel(ylabel);ax.set_xlim(min(lengths)/1.25,max(lengths)*1.25);ax.set_xscale('log',base=2);ax.set_xticks(lengths,labels=[str(s) for s in lengths])
+            if first.get('aggregation_scope')=='available_subsets_balanced':
+                coverage=group.drop_duplicates('target_seq_len').set_index('target_seq_len')
+                ax.set_xticks(lengths,labels=[f'{s}\nn={int(coverage.loc[s,"sample_count"])}\nsubsets={int(coverage.loc[s,"cohort_subset_count"])}' if s in coverage.index else f'{s}\nN/A' for s in lengths],fontsize=8)
             if not (group.sample_count.astype(int)>0).any():
                 ax.text(.5,.5,'N/A: no valid common balanced cohort',ha='center',transform=ax.transAxes)
             ax.grid(alpha=.2);ax.legend(fontsize=8);fig.tight_layout();fig.savefig(path,dpi=150);plt.close(fig);print(path)

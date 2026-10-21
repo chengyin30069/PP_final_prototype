@@ -13,3 +13,5 @@ results/figures/*
 !**/.gitkeep
 
 results/runs/
+
+.venv-qwen35/

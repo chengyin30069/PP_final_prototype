@@ -21,13 +21,16 @@ def eligible_measurements(raw):
     return checked | ((raw.numerical_checks=='disabled') & truth(raw.measurement_eligible))
 
 
-def summarize(raw):
+def summarize(raw,cohort_policy='strict'):
+    if cohort_policy not in ['strict','available-subsets']:raise ValueError('Unknown cohort policy')
     raw = raw.copy().fillna('')
+    if cohort_policy=='available-subsets':raw['aggregation_scope']='available_subsets_balanced'
     for name in CONTEXT:
         if name not in raw:
             raise ValueError(f'Missing provenance/grouping column {name}')
     requested_lengths = json.dumps(sorted(raw.target_seq_len.astype(int).unique().tolist()))
     group_columns=CONTEXT+(['numerical_checks'] if 'numerical_checks' in raw else [])
+    if cohort_policy=='available-subsets':group_columns+=['aggregation_scope']
     good = raw[(raw.status == 'ok') & eligible_measurements(raw)].copy()
     traceable = ((good.input_source != 'longbench_qkv') |
                  ((good.sample_id != '') & (good.sample_key != '') & (good.prompt_sha256 != '') &
@@ -66,12 +69,15 @@ def summarize(raw):
         # in the sample-level supplementary CSV and report their exclusion.
         complete = {key: rows for key, rows in by_sample.items() if set(rows) == set(required_splits)}
         expected_subsets = sorted(set(context_raw.dataset_subset) - {''})
+        active_subsets=expected_subsets
         selected = set(complete)
         if context['input_source'] == 'longbench_qkv':
-            buckets = {sub: [] for sub in expected_subsets}
+            if cohort_policy=='available-subsets':
+                active_subsets=sorted({rows[1]['dataset_subset'] for rows in complete.values()}-{''})
+            buckets = {sub: [] for sub in active_subsets}
             for key, rows in complete.items():
                 first = rows[1]
-                if first['balanced_cohort']:
+                if cohort_policy=='available-subsets' or first['balanced_cohort']:
                     buckets[first['dataset_subset']].append((first['cohort_rank'],key))
             count = min((len(v) for v in buckets.values()), default=0)
             selected = {key for bucket in buckets.values() for _,key in sorted(bucket)[:count]}
@@ -88,6 +94,9 @@ def summarize(raw):
                       selected_sample_keys=sorted(selected),
                       excluded_sample_keys=sorted(set(by_sample)-selected),
                       expected_subsets=expected_subsets)
+        if cohort_policy=='available-subsets':
+            report.update(active_subsets=active_subsets,cohort_subset_count=len(active_subsets),
+                          subset_sample_counts={sub:sum(complete[key][1]['dataset_subset']==sub for key in selected) for sub in active_subsets})
         reports.append(report)
         if not selected:
             continue
@@ -112,6 +121,9 @@ def summarize(raw):
                                    stage1_median_us=np.median([r['stage1_median_us'] for r in rows]),
                                    stage2_median_us=np.median([r['stage2_median_us'] for r in rows])))
         best = min(group_rows, key=lambda r:(r['latency_median_us'],r['requested_n_split']))
+        if cohort_policy=='available-subsets':
+            for row in group_rows:
+                row.update(cohort_subset_count=len(active_subsets),subset_sample_counts=json.dumps(report['subset_sample_counts'],sort_keys=True))
         near = min(r['requested_n_split'] for r in group_rows if r['latency_median_us'] <= best['latency_median_us']*1.02)
         # The oracle curve selects each sample's best candidate before aggregating
         # paired ratios. It is an upper bound, never an online selector.

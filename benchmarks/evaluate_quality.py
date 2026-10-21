@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import sys
 import time
@@ -20,6 +21,7 @@ def atomic_json(path,value):
 
 def main():
     import torch
+    from flashdecoding.models import load_model,full_attention_layers,head_dim
     from torch.nn.attention import sdpa_kernel,SDPBackend
     from torch._dynamo.utils import counters
     from transformers import AutoModelForCausalLM,AutoTokenizer
@@ -101,8 +103,13 @@ def main():
     if torch.cuda.get_device_name()!='Tesla T4':raise RuntimeError('Quality runner requires one Tesla T4')
     torch.backends.cuda.matmul.allow_tf32=False
     torch._dynamo.reset();counters.clear();torch._dynamo.config.cache_size_limit=64
-    model=AutoModelForCausalLM.from_pretrained(data['model'],revision=data['model_revision'],torch_dtype=torch.float16,
-                                              attn_implementation='sdpa').eval().cuda()
+    model=load_model(data['model'],data['model_revision'])
+    import transformers
+    metadata['environment']=dict(torch=torch.__version__,transformers=transformers.__version__,cuda=torch.version.cuda,
+        gpu=torch.cuda.get_device_name(),physical_gpu=os.environ.get('CUDA_VISIBLE_DEVICES',''))
+    metadata['attention_scope']=dict(full_attention_layer_indices=full_attention_layers(model.config),
+        custom_replaces='full_attention_only',linear_attention_layers_preserved=model.config.num_hidden_layers-len(full_attention_layers(model.config)))
+    if model.config.model_type=='qwen3_5_text':torch._dynamo.config.cache_size_limit=256
     tokenizer=AutoTokenizer.from_pretrained(data['model'],revision=data['tokenizer_revision']) if a.task=='mmlu' else None
     runners={v:DecodeRunner(model,v in 'BD',v in 'CD',a.n_split) for v in variants}
     verified=set()
@@ -133,7 +140,7 @@ def main():
                             runner.step(first_token,fork_cache(cache),pos)
                         proof=sorted({event.key for event in prof.key_averages()})
                         required='attention_kernel' if variant in 'BD' else '_efficient_attention_forward'
-                        if not any(required in name for name in proof):raise RuntimeError(f'{variant} backend proof missing')
+                        if not any(required in name or (variant in 'BD' and 'attention_runtime_kernel' in name) for name in proof):raise RuntimeError(f'{variant} backend proof missing')
                         metadata['backend_proofs'][variant]=proof;verified.add(variant)
                     before=call_count();started=time.monotonic()
                     if a.task=='ppl':
@@ -145,7 +152,7 @@ def main():
                         row=score_mmlu(runner,ids,continuations,fork_cache(cache))
                         row.update(subject=item['subject'],gold_answer=item['answer'],correct=row['predicted_answer']==item['answer'])
                     calls=call_count()-before;report=runner.tracker.report()
-                    if variant in 'BD' and calls!=model.config.num_hidden_layers*row['decode_steps']:
+                    if variant in 'BD' and calls!=len(full_attention_layers(model.config))*row['decode_steps']:
                         raise RuntimeError('Custom attention did not execute in every scored decoder layer')
                     if runner.compiled and (not report['compile_graph_count'] or report['compile_graph_breaks']):
                         raise RuntimeError('Quality compile path missing or graph break observed')

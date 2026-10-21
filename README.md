@@ -41,7 +41,7 @@ v = torch.randn_like(k)
 out = flash_decode(q, k, v, n_split=8)
 ```
 
-輸入／輸出是 contiguous FP16，累積與 partial m/l/p 為 FP32。支援 GQA、D=64/128、S>=1、非整除尾塊；effective N=min(requested N,S)。分區邊界為 `floor(S*i/N)`，因此沒有空分區。effective N=1 只執行一次 attention kernel；其餘執行 partial 與 stable merge 兩個 kernel，均使用目前 CUDA stream。
+輸入／輸出是 contiguous FP16，累積與 partial m/l/p 為 FP32。支援 GQA、任意正整數 head dimension D（含非 32 倍數）、S>=1、非整除尾塊；effective N=min(requested N,S)。D=64/128 保留原特化路徑，其餘 D 使用 runtime 維度分塊 CUDA 路徑，不設人工維度清單；實際大小仍受 GPU 記憶體與 CUDA grid／整數索引限制。一般路徑的不同輸出維度塊會重算 attention weights，效能須另行量測。分區邊界為 `floor(S*i/N)`，因此沒有空分區。effective N=1 只執行一次 attention kernel；其餘執行 partial 與 stable merge 兩個 kernel，均使用目前 CUDA stream。
 
 實作採四個 warp 計算 32-token tile 的 dot products，再以 online softmax 更新 FP32 accumulator；merge 使用最大值與分母修正。沒有呼叫第三方 Attention 作為自製 kernel fallback。形狀、dtype、裝置、stride、requires_grad 等不支援輸入會報錯；CUDA kernel 使用 32-bit sequence/grid 索引和 64-bit tensor offsets，超過索引上限會拒絕。不支援 mask、Lq>1、RoPE/projection、backward 或 training。
 
@@ -258,3 +258,24 @@ Cold-start 欄位只在第一次 generation 觸發新 graph 編譯時記錄該�
 Interaction 分別用 decode ms/token 與 E2E 計算 `(T_B*T_C)/(T_A*T_D)`；先對每 sample 彙總 trial median 再配對，跨樣本維持子集平衡與共同 cohort。保存 single/combined speedup、independence expectation、interaction ratio、三種絕對時間節省、sample 與 trial dispersion。未取得完整 A–D 時不產生虛構 interaction，圖中顯示 N/A。未做統計顯著性或 held-out selector 宣稱。
 
 參考：[PyTorch custom op 與 FakeTensor](https://docs.pytorch.org/tutorials/advanced/python_custom_ops.html)、[uv PyTorch index 設定](https://docs.astral.sh/uv/guides/integration/pytorch/)、[Flash-Decoding](https://pytorch.org/blog/flash-decoding/)、[官方 LongBench 資料](https://huggingface.co/datasets/zai-org/LongBench)、[Qwen2.5 模型](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)。
+
+長 context 的已量測結果總覽會寫入每次 run 的 `RESULTS.md`，圖位於 `figures/{split,backends,llm}_available/`。這些總覽在各 S 使用「當下有完整配對量測的子集等量取樣」，逐點標示樣本數及子集數；子集組成可以隨 S 改變，因此不可當成同一批文件的 scaling 實驗。`summary/*_available.csv` 與 cohort JSON 保留子集身分及選取樣本。原五子集等量的 `summary/{split,backends,llm}.csv` 和各子集補充圖仍保留，沒有補造缺少的長文件。
+
+已跑完或中止的實驗，可只用 CPU 重建上述總覽，原始 CSV、manifests 和 logs 不變，也不重跑 GPU 實驗：
+
+```bash
+uv run python scripts/rebuild_t4_results.py \
+  --run results/runs/t4_speed_quality \
+  --outdir results/runs/t4_speed_quality_fixed
+```
+
+若目的目錄已存在，先檢查裡面的 `RESULTS.md`；要重新產生才加入 `--overwrite`。這項修復只重建已有量測，未執行完的模型／品質測試仍會保持未完成。
+
+兩張 T4 分開執行的入口（各開一個終端）：
+
+```bash
+bash scripts/run_qwen25_quality.sh   # GPU 0：只跑 Qwen2.5-1.5B PPL/MMLU
+bash scripts/run_qwen35_metrics.sh   # GPU 1：Qwen3.5-4B 128～16K 測速 + PPL/MMLU
+```
+
+兩者預設 full test、A/B/C/D、N=16；中斷後在同一命令加 `--resume`。輸出分別在 `results/runs/qwen25_quality_gpu0/` 和 `results/runs/qwen35_speed_quality_gpu1/`。Qwen3.5 的新版 HF 環境位於同 repo 的 `.venv-qwen35`，不更動原 `.venv`；B/D 替換 8 層 full attention，保留 24 層 linear attention。完整設定與編譯邊界見 [測速與品質協定](docs/t4_speed_quality.md)。

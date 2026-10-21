@@ -49,6 +49,6 @@ def verify_backend(fn,method):
               'sdpa_efficient':'aten::_scaled_dot_product_efficient_attention'}
     if method in required and not any(required[method] in n for n in names):
         raise RuntimeError(f'Backend proof missing: {required[method]}')
-    if method.startswith('custom_') and not any('attention_kernel' in n for n in names):
+    if method.startswith('custom_') and not any('attention_kernel' in n or 'attention_runtime_kernel' in n for n in names):
         raise RuntimeError('Custom CUDA kernel missing from profiler')
     return names

@@ -14,8 +14,8 @@ def validate(q, k, v, n_split):
         raise TypeError('Q/K/V must be tensors')
     if any(x.ndim != 4 for x in (q, k, v)):
         raise ValueError('Q/K/V must have rank 4')
-    if q.shape[2] != 1 or q.shape[3] not in (64, 128):
-        raise ValueError('Only Lq=1 and D=64/128 are supported')
+    if q.shape[2] != 1:
+        raise ValueError('Only Lq=1 is supported')
     if any(d < 1 for x in (q, k, v) for d in x.shape):
         raise ValueError('Dimensions must be positive')
     if k.shape != v.shape or q.shape[0] != k.shape[0] or q.shape[3] != k.shape[3]:
@@ -71,7 +71,7 @@ class Workspace:
 def flash_decode(q, k, v, n_split=1):
     """Compute softmax(QKᵀ/√D)V; inputs contiguous CUDA FP16, Lq=1.
 
-    Supports GQA, D=64/128, S>=1. n_split is clamped to S. No mask,
+    Supports GQA, any positive D, S>=1. n_split is clamped to S. No mask,
     projections, RoPE, autograd or implicit attention fallback is performed.
     """
     if not torch.compiler.is_compiling():

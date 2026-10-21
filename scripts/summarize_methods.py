@@ -12,6 +12,7 @@ def main():
     p.add_argument('--kind',choices=['kernel','llm'],required=True)
     p.add_argument('--out',required=True)
     p.add_argument('--by-subset',action='store_true',help='supplementary per-subset cohorts; formal rules unchanged')
+    p.add_argument('--cohort-policy',choices=['strict','available-subsets'],default='strict')
     p.add_argument('--overwrite',action='store_true')
     a=p.parse_args()
     out=Path(a.out)
@@ -22,7 +23,7 @@ def main():
     if a.by_subset:
         from flashdecoding.subsets import per_subset
         result=per_subset(raw,a.kind)
-    else:result=summarize_methods(raw,a.kind)
+    else:result=summarize_methods(raw,a.kind,a.cohort_policy)
     result['summary'].to_csv(out,index=False)
     for name,path in paths.items():
         if name=='cohorts':path.write_text(json.dumps(result[name],indent=2,default=str)+'\n')

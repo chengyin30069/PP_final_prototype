@@ -82,15 +82,20 @@ def main():
             sub=out/'summary/split_by_subset.csv'
             jobs.extend([('split_by_subset_summary',['scripts/summarize.py','--input',str(raw),'--out',str(sub),'--by-subset']),
                          ('split_by_subset_plots',['scripts/plot_context_sweep.py','--input',str(sub),'--outdir',str(out/'figures/split_by_subset')])])
+            available=out/'summary/split_available.csv'
+            jobs.extend([('split_available_summary',['scripts/summarize.py','--input',str(raw),'--out',str(available),'--cohort-policy','available-subsets']),
+                         ('split_available_plots',['scripts/plot_context_sweep.py','--input',str(available),'--outdir',str(out/'figures/split_available')])])
     for name,kind in [('backends','kernel'),('llm','llm')]:
         raw=run/'raw'/f'{name}.csv'
         if not raw.exists():continue
-        for by_subset in [False,True]:
-            label=name+('_by_subset' if by_subset else '')
+        for scope in ['strict','by_subset','available']:
+            label=name+('_'+scope if scope!='strict' else '')
             summary=out/'summary'/f'{label}.csv'
             args=['scripts/summarize_methods.py','--kind',kind,'--input',str(raw),'--out',str(summary)]
-            if by_subset:args+=['--by-subset']
+            if scope=='by_subset':args+=['--by-subset']
+            if scope=='available':args+=['--cohort-policy','available-subsets']
             jobs.extend([(label+'_summary',args),(label+'_plots',['scripts/plot_method_interaction.py','--input',str(summary),'--outdir',str(out/'figures'/label)])])
+    jobs.append(('results_overview',['scripts/report_results.py','--run',str(run),'--analysis-root',str(out)]))
     progress=Progress(len(jobs)+1,unit='analysis stages',label='CPU rebuild')
     audit=audit_run(run);audit['analysis_stages']={}
     for name,args in jobs:

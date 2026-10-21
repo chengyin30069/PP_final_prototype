@@ -13,6 +13,7 @@ def main():
     p.add_argument('--input', required=True)
     p.add_argument('--out', required=True)
     p.add_argument('--by-subset',action='store_true',help='supplementary per-subset cohorts; formal rules unchanged')
+    p.add_argument('--cohort-policy',choices=['strict','available-subsets'],default='strict')
     p.add_argument('--overwrite', action='store_true')
     a = p.parse_args()
     out = check_output(a.out, a.overwrite)
@@ -23,7 +24,7 @@ def main():
         from flashdecoding.subsets import per_subset
         tables=per_subset(raw,'split')
         aggregate,samples,cohorts=tables['summary'],tables['samples'],tables['cohorts']
-    else:aggregate, samples, cohorts = summarize(raw)
+    else:aggregate, samples, cohorts = summarize(raw,a.cohort_policy)
     aggregate.to_csv(out, index=False)
     samples.to_csv(sample_path, index=False)
     cohort_path.write_text(json.dumps(cohorts, indent=2, default=str))

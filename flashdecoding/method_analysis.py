@@ -28,8 +28,10 @@ def interaction(a,b,c,d):
                 interaction_ratio=b*c/(a*d),saved_split=a-b,saved_compile=a-c,saved_combined=a-d)
 
 
-def summarize_methods(raw,kind):
+def summarize_methods(raw,kind,cohort_policy='strict'):
+    if cohort_policy not in ['strict','available-subsets']:raise ValueError('Unknown cohort policy')
     raw=raw.copy().fillna('')
+    if cohort_policy=='available-subsets':raw['aggregation_scope']='available_subsets_balanced'
     for c in GROUP:
         if c not in raw:raw[c]=''
     raw['method']=raw['variant'] if kind=='llm' else raw['algorithm']
@@ -39,6 +41,7 @@ def summarize_methods(raw,kind):
     lengths=json.dumps(sorted(raw.target_seq_len.astype(int).unique().tolist()))
     samples=[];summaries=[];reports=[];factor_samples=[];factor_trials=[]
     group_columns=GROUP+(['numerical_checks'] if 'numerical_checks' in raw else [])
+    if cohort_policy=='available-subsets':group_columns+=['aggregation_scope']
     for values,rows in raw.groupby(group_columns,dropna=False,sort=False):
         context=dict(zip(group_columns,values))
         good=rows[(rows.status=='ok')&eligible_measurements(rows)&(rows.sample_id!='')&
@@ -62,10 +65,13 @@ def summarize_methods(raw,kind):
         if kind=='llm':
             complete={key:v for key,v in complete.items() if len({r['reference_tokens_sha256'] for r in v.values()})==1}
         subsets=sorted(set(rows.dataset_subset)-{''})
+        requested_subsets=list(subsets)
+        if cohort_policy=='available-subsets':
+            subsets=sorted({v[baseline]['dataset_subset'] for v in complete.values()}-{''})
         buckets={sub:[] for sub in subsets}
         for key,v in complete.items():
             first=v[baseline]
-            if first['balanced_cohort']:buckets[first['dataset_subset']].append((first['cohort_rank'],key))
+            if cohort_policy=='available-subsets' or first['balanced_cohort']:buckets[first['dataset_subset']].append((first['cohort_rank'],key))
         n=min((len(b) for b in buckets.values()),default=0)
         selected={key for bucket in buckets.values() for _,key in sorted(bucket)[:n]}
         cohort=hashlib.sha256(json.dumps(sorted(selected)).encode()).hexdigest()
@@ -78,12 +84,15 @@ def summarize_methods(raw,kind):
         reports.append(dict(context,methods=methods,available_methods=sorted(available),
                             selected_sample_keys=sorted(selected),excluded_sample_keys=sorted(set(sample_table)-selected),
                             subset_counts={sub:n for sub in subsets},sample_cohort=cohort))
+        if cohort_policy=='available-subsets':reports[-1].update(expected_subsets=requested_subsets,active_subsets=subsets)
         for method in methods:
             selected_rows=[complete[key][method] for key in sorted(selected)] if method in available else []
             method_raw=rows[rows.method==method]
             result=dict(context,method=method,requested_seq_lens=lengths,sample_count=len(selected_rows),sample_cohort=cohort,
                         aliases=method_raw.iloc[0].get('aliases',''),status='ok' if selected_rows else 'unavailable',
                         skip_reason='' if selected_rows else '|'.join(sorted(set(method_raw.skip_reason)-{''})) or 'no_common_balanced_cohort')
+            if cohort_policy=='available-subsets':
+                result.update(cohort_subset_count=len(subsets),subset_sample_counts=json.dumps({sub:n for sub in subsets},sort_keys=True))
             for metric in metrics:
                 s=stats([r[metric+'_median'] for r in selected_rows])
                 result.update({metric+'_'+k:v for k,v in s.items() if k!='count'})

@@ -72,3 +72,36 @@ PPL 的每個計分位置都走該 variant 的 decode，第一個不可預測 to
 - 對固定完整 MMLU 的 14042 題進行 5-shot prompt 大小預檢：最大 UTF-8 byte 長度 14461，全部可放入此模型的 32768 位置上限。
 
 這些是整合驗證，不是完整 WikiText-2／MMLU 的正式分數；本次沒有代跑完整長時間實驗。完整協定與資料 revisions 見 README「品質評估協定」。
+
+## 兩張 T4 分別跑兩個模型
+
+在相同 repo 的兩個終端分別執行：
+
+```bash
+# GPU 0：只跑 Qwen2.5-1.5B-Instruct 的 A/B/C/D PPL 與 MMLU
+bash scripts/run_qwen25_quality.sh
+
+# GPU 1：Qwen3.5-4B 128～16384 測速，再跑 A/B/C/D PPL 與 MMLU
+bash scripts/run_qwen35_metrics.sh
+```
+
+兩者預設都是正式完整資料：WikiText-2 raw 完整 test、context=2048、stride=512；原版 MMLU 完整 57 科 test、5-shot、選項 log-likelihood。固定 split=16，速度實驗不啟用數值 Gate。進度、ETA 和 log 會保留；初次 CUDA extension／Inductor 編譯時可能暫停在同一進度。
+
+輸出分別在 `results/runs/qwen25_quality_gpu0/` 與 `results/runs/qwen35_speed_quality_gpu1/`。前者總表是 `quality.csv`，後者是 `summary/quality.csv`；逐科 accuracy 在各自 `mmlu/subjects.csv` 或 `quality/mmlu/subjects.csv`。加上 `--resume` 可從原輸出續跑；來源程式、協定、模型版本和輸入須相同，不要覆寫舊實驗或在續跑途中改程式。要另開實驗可傳 `--outdir <新目錄>`。
+
+Qwen3.5 使用同 repo 的 `.venv-qwen35`、Transformers 5.3.0、PyTorch 2.5.1+cu121；不更動 Qwen2.5 的 `.venv` 或 uv.lock，不建立其他 repo。入口會在環境不存在時自動執行 `scripts/setup_qwen35_env.sh`，也可先單獨執行安裝。兩個入口自動設定 CUDA 12.2 和各自的編譯 cache。
+
+Qwen3.5 權重固定在 `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`，僅載入官方 checkpoint 的文字模型權重；不跑圖片或 thinking/chat template，維持同一標準 MMLU 文字 prompt。該模型有 24 層 GatedDeltaNet 和 8 層 full attention（D=256）；B/D 只將這 8 層的單 token attention 換成自製 CUDA。Q/K norm、partial RoPE、output gate 及 24 層 linear attention 均保留，C/D 編譯所有 decoder layer 與最後 norm/LM head。metadata 記錄替換層索引及 backend proof；不能解讀成 32 層全都使用 Flash Decoding。
+
+在 PyTorch 2.5/T4 上，HF 5.3 的原生 `enable_gqa` 分派沒有 efficient SDPA kernel，因此使用相同權重的顯式 KV head repeat，固定 efficient SDPA backend；不降級成 math attention。GatedDeltaNet 使用官方 PyTorch 實作，兩類變體相同，未額外安裝 FLA 或 causal-conv1d。完整 pipeline 的一般 tests 階段明確標記略過，因其為 HF 4.46 的 Qwen2 環境測試；Qwen3.5 專用測試可另跑：
+
+```bash
+CUDA_VISIBLE_DEVICES=1 CUDA_HOME=/usr/local/cuda-12.2 \
+TORCH_EXTENSIONS_DIR="$PWD/.cache/qwen35/extensions" \
+PATH="$PWD/.venv-qwen35/bin:/usr/local/cuda-12.2/bin:$PATH" \
+.venv-qwen35/bin/python -m pytest -q tests/test_qwen35.py
+```
+
+Qwen3.5 的 linear attention 在 decoder 區域內使用函式式 state 輸入／輸出，避免 Dynamo 對 cache list 索引寫入的限制。PyTorch 2.5 Inductor 對 grouped conv1d 的輸出 stride 預測有誤，因此卷積透過 `flashdecoding::qwen35_conv` opaque op 呼叫原 PyTorch conv1d；A/B/C/D 共用相同卷積與 DeltaNet 計算，C/D 其餘區域仍 fullgraph 編譯，沒有 compile 失敗後偷偷切回 eager。Qwen3.5 的 Inductor layout optimization 設為 false，會寫入 compile report。
+
+Qwen3.5-4B 正式測速已依使用者決定排除 S=32768，涵蓋 128/256/512/1024/2048/4096/8192/16384。原因是原生 PyTorch DeltaNet prefill 在 32K 實測 OOM（約 14.4 GiB）；16K 真實模型擷取成功。不改成分塊 prefill，PPL/MMLU 仍使用原完整協定。完整流程 smoke（S=512、兩筆文件、縮小品質資料）35/35 階段成功，exit=0；Qwen2.5 回歸 329 passed、1 skipped（Qwen3.5 專用測試在舊環境略過），Qwen3.5 專用測試 2 passed。Qwen2.5 品質腳本與完成 checkpoint 續跑均 exit=0。

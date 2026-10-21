@@ -84,4 +84,68 @@ __global__ void attention_kernel(const half* q, const half* k, const half* v,
     }
 }
 
+// Runtime-D path. One CTA owns 128 output dimensions; additional tiles
+// recompute the same attention weights, avoiding a fixed-size register array
+// or a limit on head dimension. Only tile 0 owns the shared partial m/l.
+template<bool Split>
+__global__ void attention_runtime_kernel(const half* q, const half* k, const half* v,
+                                        half* out, float* ms, float* ls, float* ps,
+                                        int Hq, int Hkv, int S, int N, int D, int tiles) {
+    int tile = blockIdx.x % tiles;
+    int64_t head_split = (int64_t)blockIdx.x / tiles;
+    int split = head_split % N;
+    int64_t bh = head_split / N;
+    int h = bh % Hq, b = bh / Hq, kh = h / (Hq / Hkv);
+    int t = threadIdx.x, lane = t % 32, warp = t / 32;
+    int64_t dim = (int64_t)tile * 128 + t;
+    int64_t begin = (int64_t)S * split / N, end = (int64_t)S * (split + 1) / N;
+    int64_t qo = bh * D, ko = ((int64_t)b * Hkv + kh) * S * D;
+    __shared__ float weights[32], state[3];
+    if (t == 0) { state[0] = -INFINITY; state[1] = 0.f; }
+    __syncthreads();
+    float acc = 0.f;
+    for (int64_t base = begin; base < end; base += 32) {
+        for (int j = warp; j < 32; j += 4) {
+            int64_t pos = base + j;
+            float score = 0.f;
+            if (pos < end) {
+                for (int64_t d = lane; d < D; d += 32)
+                    score += __half2float(q[qo+d]) * __half2float(k[ko+pos*D+d]);
+            }
+            for (int delta=16; delta>0; delta/=2)
+                score += __shfl_down_sync(0xffffffff,score,delta);
+            if (lane==0) weights[j] = pos<end ? score*rsqrtf((float)D) : -INFINITY;
+        }
+        __syncthreads();
+        if (warp==0) {
+            float score=weights[lane], mx=score;
+            for (int delta=16;delta>0;delta/=2)
+                mx=fmaxf(mx,__shfl_down_sync(0xffffffff,mx,delta));
+            mx=__shfl_sync(0xffffffff,mx,0);
+            float new_m=fmaxf(state[0],mx), w=expf(score-new_m), sum=w;
+            weights[lane]=w;
+            for (int delta=16;delta>0;delta/=2)
+                sum+=__shfl_down_sync(0xffffffff,sum,delta);
+            if (lane==0) {
+                state[2]=expf(state[0]-new_m);
+                state[1]=state[2]*state[1]+sum;
+                state[0]=new_m;
+            }
+        }
+        __syncthreads();
+        if (dim<D) {
+            acc*=state[2];
+            for (int j=0;j<32 && base+j<end;++j)
+                acc+=weights[j]*__half2float(v[ko+(base+j)*D+dim]);
+        }
+        __syncthreads();
+    }
+    if constexpr (Split) {
+        if (dim<D) ps[head_split*D+dim]=acc;
+        if (tile==0 && t==0) { ms[head_split]=state[0]; ls[head_split]=state[1]; }
+    } else {
+        if (dim<D) out[qo+dim]=__float2half_rn(acc/state[1]);
+    }
+}
+
 #endif
