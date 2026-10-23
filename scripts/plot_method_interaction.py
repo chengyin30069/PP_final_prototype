@@ -24,16 +24,20 @@ def main():
     inter=pd.read_csv(factors,keep_default_na=False) if factors.exists() and factors.stat().st_size>2 else pd.DataFrame()
     group_keys=[k for k in GROUP if k!='target_seq_len']
     group_keys += [k for k in ['aggregation_scope','dataset_subset','numerical_checks'] if k in df.columns]
+    if 'curve_bundle_id' in df:
+        group_keys=[k for k in group_keys if k not in ['timestamp','git_commit']]+['curve_bundle_id']
     for group_index,(_,group) in enumerate(df.groupby(group_keys,dropna=False,sort=False)):
         first=group.iloc[0];llm=first.input_source in ['longbench_e2e','long32k_e2e']
+        time_label=first.get('curve_time_range',first.timestamp)
+        git_label=' / '.join(v[:12] for v in str(first.get('curve_git_commits',first.git_commit)).split(' / '))
         fixed_pool=first.input_source=='long32k_e2e' or str(first.dataset_revision)=='2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9'
         lengths=sorted(json.loads(first.requested_seq_lens))
         title=(f'{first.input_source} | {first.gpu_name} {str(first.gpu_uuid)[:16]} | {first["dtype"]} | '
                f'B/Hq/Hkv/D={first.batch}/{first.heads_q}/{first.heads_kv}/{first.head_dim}\n'
                f'model={str(first.model_revision)[:12]} | {first.measurement_mode} | '
-               f'n={group.sample_count.min()}–{group.sample_count.max()} | git={str(first.git_commit)[:12]}\n'
-               f'{first.timestamp} | {first.kernel_version}'
-               + (' | SAME ARTICLES at every S; contexts >32K in both tokenizers' if fixed_pool else
+               f'n={group.sample_count.min()}–{group.sample_count.max()} | git={git_label}\n'
+               f'{time_label} | {first.kernel_version}'
+               + (' | SAME ARTICLES at every S' if fixed_pool else
                   ' | AVAILABLE-SUBSET BALANCED; composition varies with S' if first.get('aggregation_scope')=='available_subsets_balanced'
                   else f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
         if llm and first.model_id=='Qwen/Qwen2.5-1.5B-Instruct' and 32768 in lengths and int(first.generated_tokens)>1:

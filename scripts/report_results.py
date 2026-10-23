@@ -18,14 +18,16 @@ def main():
     manifest=run/'manifests/longbench.jsonl'
     manifest_rows=[json.loads(line) for line in manifest.read_text().splitlines() if line.strip()] if manifest.exists() else []
     requested_lengths={int(row['target_seq_len']) for row in manifest_rows}
-    fixed_pool=bool(manifest_rows) and all(row.get('dataset')=='LongBench-v2-long32k' for row in manifest_rows)
+    fixed_pool=bool(manifest_rows) and all(row.get('dataset','').startswith('LongBench-v2-long') for row in manifest_rows)
+    maximum=max(requested_lengths,default=32768)
+    minimum=min((int(r.get('minimum_context_tokens',32769)) for r in manifest_rows),default=32769)-1
     lines=['# Measured results: 128 through 32768 KV tokens','',
         'The overview uses all subsets that have a complete paired cohort at each S, with equal sample counts per available subset. '
         'Subset composition can change with S; counts and identities are explicit below. '
         'The original five-subset strict summaries and per-subset plots remain separate. No missing measurements are filled or synthesized.','']
     if fixed_pool:
-        lines=['# Fixed long-document speed workload: 128 through 32768 KV tokens','',
-               'All lengths use the SAME selected LongBench-v2 articles. Every selected context exceeds 32,768 tokens '
+        lines=[f'# Fixed long-document speed workload: through {maximum} KV tokens','',
+               f'All lengths use the SAME selected LongBench-v2 articles. Every selected context exceeds {minimum:,} tokens '
                'in BOTH pinned model tokenizers. There is one article pool; there is no five-source balancing requirement. '
                'Shorter inputs retain the last S tokens of each formatted prompt. Articles are never padded, joined or repeated. '
                'The two models share official article IDs; their token boundaries differ. This is a speed workload, not LongBench-v2 accuracy.','',

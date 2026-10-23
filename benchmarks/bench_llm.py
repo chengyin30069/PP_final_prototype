@@ -89,7 +89,7 @@ def main():
                 case_base=case_index*case_work
                 label=f'S={case["target_seq_len"]} subset={case.get("subset")} sample={str(case.get("sample_id"))[:10]}'
                 progress.set(case_base,detail=label+' preflight')
-                base=exp.base(case,'long32k_e2e' if case.get('dataset')=='LongBench-v2-long32k' else 'longbench_e2e')
+                base=exp.base(case,'long32k_e2e' if case.get('dataset','').startswith('LongBench-v2-long') else 'longbench_e2e')
                 base.update(model_id=a.model,model_revision=sha,model_nrmse_tol='' if a.skip_numerical_checks else a.model_nrmse_tol,
                             model_cosine_min='' if a.skip_numerical_checks else a.model_cosine_min,prefill_backend='sdpa_efficient',batch=1,
                             numerical_checks='disabled' if a.skip_numerical_checks else 'enabled',measurement_eligible=False,

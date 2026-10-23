@@ -60,8 +60,8 @@ class DecodeRunner:
         return super().__new__(cls)
 
     def __init__(self,model,custom=False,compiled=False,n_split=16):
-        if model.config.model_type!='qwen2' or model.config.use_sliding_window:
-            raise ValueError('Only full-attention Qwen2/Qwen2.5 supported')
+        if model.config.model_type not in ['qwen2','llama'] or getattr(model.config,'use_sliding_window',False):
+            raise ValueError('Only full-attention Qwen2/Qwen2.5 and Llama supported')
         self.model=model
         self.backend='custom' if custom else 'sdpa'
         self.n_split=n_split

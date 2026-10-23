@@ -12,7 +12,7 @@ def load_model(model_id,revision,device='cuda'):
             key_mapping={r'^model\.language_model\.':'model.'},dtype=torch.float16,attn_implementation='sdpa',output_loading_info=True)
         if info.get('missing_keys') or info.get('mismatched_keys') or info.get('error_msgs'):
             raise RuntimeError(f'Incomplete Qwen3.5 text checkpoint loading: {info}')
-    elif config.model_type=='qwen2':
+    elif config.model_type in ['qwen2','llama']:
         model=AutoModelForCausalLM.from_pretrained(model_id,revision=revision,torch_dtype=torch.float16,attn_implementation='sdpa')
     else:raise ValueError(f'Unsupported model architecture: {config.model_type}')
     return model.eval().to(device)

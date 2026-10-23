@@ -294,3 +294,14 @@ bash scripts/run_qwen35_2b_long32k_speed_quality.sh   # GPU 1：2B，128～32K �
 輸出使用全新目錄，不讀舊測速 CSV；最長長度先做 A/B/C/D 執行檢查。
 Qwen2.5 的 32K＋128 步依確認明確標記為原生 RoPE 超界測速。
 完整資料選取、metrics、品質協定與續跑方式見 [新長文章測速說明](docs/long32k_runs.md)。
+
+## 64K 測速：沿用 Qwen 舊結果，加測 Llama
+
+```bash
+bash scripts/run_qwen35_2b_64k_speed.sh   # GPU 1：只補 64K，合併既有 128～32K
+bash scripts/run_llama32_1b_64k_speed.sh  # GPU 0：官方 Llama 3.2 1B base，128～64K
+```
+
+兩支都只測速。使用舊 25 篇中兩種 tokenizer 下皆超過 64K 的同一批 22 篇文章，
+Qwen 的短 context 原始 trials 直接沿用，重新依這 22 篇彙總；原始實驗目錄保持唯讀。
+合併後表格、完整 metrics、圖表及來源稽核的位置見 [64K 操作說明](docs/long64k_runs.md)。

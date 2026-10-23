@@ -22,8 +22,12 @@ def main():
     df = pd.read_csv(a.input, keep_default_na=False)
     group_cols = [c for c in CONTEXT if c != 'target_seq_len']
     group_cols += [c for c in ['aggregation_scope','dataset_subset','numerical_checks'] if c in df.columns]
+    if 'curve_bundle_id' in df:
+        group_cols=[c for c in group_cols if c not in ['timestamp','git_commit']]+['curve_bundle_id']
     for idx, (_, group) in enumerate(df.groupby(group_cols, dropna=False, sort=False)):
         first = group.iloc[0]
+        time_label=first.get('curve_time_range',first.timestamp)
+        git_label=' / '.join(v[:12] for v in str(first.get('curve_git_commits',first.git_commit)).split(' / '))
         fixed_pool=str(first.dataset_revision)=='2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9'
         stem = f'{first.run_id}_{idx}'
         paths = {name: Path(a.outdir)/f'{stem}_{name}.png' for name in
@@ -33,9 +37,9 @@ def main():
         desc = (f"{first.input_source} | {first.gpu_name} {str(first.gpu_uuid)[:16]} | {first['dtype']} | "
                 f'B/Hq/Hkv/D={first.batch}/{first.heads_q}/{first.heads_kv}/{first.head_dim}\n'
                 f'{first.measurement_mode} | n={group.sample_count.min()}–{group.sample_count.max()} samples/S | '
-                f'model={str(first.model_revision)[:12] or "N/A"} | git={str(first.git_commit)[:12]}\n'
-                f'{first.timestamp} | kernel={first.kernel_version}'
-                + (' | SAME ARTICLES at every S; contexts >32K in both tokenizers' if fixed_pool else
+                f'model={str(first.model_revision)[:12] or "N/A"} | git={git_label}\n'
+                f'{time_label} | kernel={first.kernel_version}'
+                + (' | SAME ARTICLES at every S' if fixed_pool else
                    ' | AVAILABLE-SUBSET BALANCED; composition varies with S' if first.get('aggregation_scope')=='available_subsets_balanced'
                    else f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
         lengths = sorted(json.loads(first.requested_seq_lens))

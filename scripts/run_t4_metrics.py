@@ -60,7 +60,8 @@ def main():
     p.add_argument('--stage-timeout-seconds',type=int,default=0)
     p.add_argument('--model',default='Qwen/Qwen2.5-1.5B-Instruct')
     p.add_argument('--model-revision',default='989aa7980e4cf806f80c7fef2b1adb7bc71aa306')
-    p.add_argument('--dataset',choices=['longbench-v1','longbench-v2-long32k'],default='longbench-v1')
+    p.add_argument('--dataset',choices=['longbench-v1','longbench-v2-long32k','longbench-v2-long64k'],default='longbench-v1')
+    p.add_argument('--prepared-manifest',help='validated long64k plan manifest; copied into this run')
     p.add_argument('--dataset-revision',default='5e628be450b7e67fb7ae6e201bd6d8f7056f7672')
     p.add_argument('--speed-only',action='store_true',help='omit quality data preparation, PPL, MMLU and quality plots')
     p.add_argument('--allow-position-extension',action='store_true',help='timing only: allow native default RoPE past declared position limit; record every affected row')
@@ -72,6 +73,8 @@ def main():
     p.add_argument('--mmlu-subjects',nargs='+')
     p.add_argument('--mmlu-shots',type=int,choices=[0,5])
     a=p.parse_args()
+    fixed_pool=a.dataset in ['longbench-v2-long32k','longbench-v2-long64k']
+    if a.dataset=='longbench-v2-long64k' and not a.prepared_manifest:p.error('long64k requires --prepared-manifest')
     if a.progress_interval<=0:p.error('--progress-interval must be positive')
     if not a.gpu or ',' in a.gpu:p.error('--gpu must select exactly one physical GPU')
     cfg=dict(PROFILES[a.profile])
@@ -84,7 +87,7 @@ def main():
     for arg,key in [('seq_lens','lengths'),('subsets','subsets'),('samples_per_subset','samples'),('generated_tokens','steps'),('trials','trials')]:
         if getattr(a,arg) is not None:cfg[key]=getattr(a,arg)
     cfg['lengths']=sorted(set(cfg['lengths']));cfg['subsets']=list(dict.fromkeys(cfg['subsets']))
-    if a.dataset=='longbench-v2-long32k':
+    if fixed_pool:
         if a.subsets and a.subsets!=['long_context_32k']:p.error('long32k uses one fixed article pool; --subsets is not applicable')
         cfg['subsets']=['long_context_32k']
         if a.samples_per_subset is None:cfg['samples']=25
@@ -103,6 +106,7 @@ def main():
     sources += [ROOT/'uv.lock',ROOT/'pyproject.toml',ROOT/'.python-version']
     config=dict(run_directory=str(out),gpu_identity=probe.stdout.strip(),settings=cfg,arguments={k:v for k,v in vars(a).items() if k not in ['resume','outdir','no_progress','progress_interval']},
                 source_hashes={str(path.relative_to(ROOT)):digest(path) for path in sorted(sources)})
+    if a.prepared_manifest:config['prepared_manifest_sha256']=digest(a.prepared_manifest)
     fingerprint=hashlib.sha256(json.dumps(config,sort_keys=True).encode()).hexdigest()
     report_path=out/'run.json'
     report=json.loads(report_path.read_text()) if a.resume else dict(config=config,fingerprint=fingerprint,stages={},pipeline_completed=False)
@@ -111,7 +115,7 @@ def main():
     env['PATH']=str(Path(a.python_executable).parent if a.python_executable else Path(uv).parent)+os.pathsep+env.get('PATH','')
     def save():report_path.write_text(json.dumps(report,indent=2)+'\n')
     save()
-    stage_number=0;stage_total=37-int(a.skip_tests)-(4 if a.speed_only else 0)+int(a.dataset=='longbench-v2-long32k')
+    stage_number=0;stage_total=37-int(a.skip_tests)-(4 if a.speed_only else 0)+int(fixed_pool)
     def run(name,args,outputs,critical=False):
         nonlocal stage_number
         stage_number+=1
@@ -183,7 +187,7 @@ def main():
                 outcome['complete_row_count']=len(rows)==expected
                 accepted=len(rows)==expected and all(r.get('status') in ['ok','skipped','unavailable'] for r in rows)
                 if accepted:reason='completed_with_explicit_skips'
-            if a.dataset=='longbench-v2-long32k' and name in ['capture','synthetic','split','backends','llm','long_context_preflight'] and outputs and outputs[0].exists():
+            if fixed_pool and name in ['capture','synthetic','split','backends','llm','long_context_preflight'] and outputs and outputs[0].exists():
                 import csv
                 if name=='capture':
                     required_rows=[json.loads(line) for line in outputs[0].read_text().splitlines() if line.strip()]
@@ -224,6 +228,11 @@ def main():
                      '--model',a.model,'--tokenizer-revision',a.model_revision,'--samples',str(cfg['samples']),
                      '--seq-lens',*map(str,cfg['lengths']),'--out',str(manifest)]
             prepare_outputs.append(manifest.with_suffix('.selection.json'))
+        elif a.dataset=='longbench-v2-long64k':
+            prepare=['scripts/copy_speed_manifest.py','--input',a.prepared_manifest,'--model',a.model,
+                     '--revision',a.model_revision,'--samples',str(cfg['samples']),
+                     '--seq-lens',*map(str,cfg['lengths']),'--out',str(manifest)]
+            prepare_outputs.append(manifest.with_suffix('.selection.json'))
         run('prepare',prepare,prepare_outputs,True)
         # Derive synthetic shapes from the actual checkpoint, including 2B/4B
         # models of the same architecture with different GQA head counts.
@@ -231,7 +240,7 @@ def main():
         run('model_shape',['scripts/inspect_model_shape.py','--model',a.model,'--revision',a.model_revision,
                            '--out',str(shape_path)],[shape_path],True)
         shape=json.loads(shape_path.read_text())
-        if a.dataset=='longbench-v2-long32k':
+        if fixed_pool:
             # Fail on the hardest case before spending hours on shorter ones.
             preflight=out/'raw/long_context_preflight.csv'
             run('long_context_preflight',['benchmarks/bench_llm.py','--manifest',str(manifest),

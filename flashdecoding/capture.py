@@ -90,8 +90,8 @@ def capture_prompt(model, row, layer, device,numerical_checks=True):
     from . import flash_decode
     validate_manifest_row(row)
     config = model.config
-    if config.model_type not in ['qwen2','qwen3_5_text'] or getattr(config,'use_sliding_window',False):
-        raise ValueError('Only full-attention Qwen2.5 is supported')
+    if config.model_type not in ['qwen2','qwen3_5_text','llama'] or getattr(config,'use_sliding_window',False):
+        raise ValueError('Unsupported attention model architecture')
     if row['target_seq_len'] > config.max_position_embeddings:
         raise ValueError('Target S exceeds model max_position_embeddings')
     s = row['target_seq_len']
