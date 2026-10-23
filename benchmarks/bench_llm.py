@@ -19,7 +19,7 @@ def main():
     from torch.nn.attention import sdpa_kernel,SDPBackend
     from transformers import AutoModelForCausalLM
     from huggingface_hub import HfApi
-    from flashdecoding.llm import DecodeRunner,reference_sequence,generation,agreement
+    from flashdecoding.llm import DecodeRunner,reference_sequence,generation,agreement,generation_position_policy,prefill
     from flashdecoding.capture import validate_manifest_row
     from flashdecoding.experiments import Experiment,failure_status
     from flashdecoding.ops import call_count
@@ -44,6 +44,7 @@ def main():
     p.add_argument('--out',required=True)
     p.add_argument('--overwrite',action='store_true')
     p.add_argument('--skip-numerical-checks',action='store_true',help='timing only, with no hidden/logits comparison or gate')
+    p.add_argument('--allow-position-extension',action='store_true',help='allow explicitly labelled native default RoPE extrapolation for timing; no RoPE/config changes')
     a=p.parse_args()
     if min(a.generated_tokens,a.warmup,a.repeats,a.trials,a.n_split)<1:p.error('Counts must be positive')
     if a.model_nrmse_tol<=0 or not -1<=a.model_cosine_min<=1:p.error('Invalid model sanity thresholds')
@@ -88,7 +89,7 @@ def main():
                 case_base=case_index*case_work
                 label=f'S={case["target_seq_len"]} subset={case.get("subset")} sample={str(case.get("sample_id"))[:10]}'
                 progress.set(case_base,detail=label+' preflight')
-                base=exp.base(case,'longbench_e2e')
+                base=exp.base(case,'long32k_e2e' if case.get('dataset')=='LongBench-v2-long32k' else 'longbench_e2e')
                 base.update(model_id=a.model,model_revision=sha,model_nrmse_tol='' if a.skip_numerical_checks else a.model_nrmse_tol,
                             model_cosine_min='' if a.skip_numerical_checks else a.model_cosine_min,prefill_backend='sdpa_efficient',batch=1,
                             numerical_checks='disabled' if a.skip_numerical_checks else 'enabled',measurement_eligible=False,
@@ -102,7 +103,7 @@ def main():
                     validate_manifest_row(case)
                     if case['tokenizer_id']!=a.model:raise ValueError('Manifest tokenizer/model mismatch')
                     c=model.config;last=case['target_seq_len']+a.generated_tokens-1
-                    if last>c.max_position_embeddings:raise MemoryError('Generation exceeds max_position_embeddings')
+                    base.update(generation_position_policy(c,case['target_seq_len'],a.generated_tokens,a.allow_position_extension))
                     estimate=4*len(full_attention_layers(c))*c.num_key_value_heads*last*(head_dim(c))
                     estimate+=32*case['target_seq_len']*c.hidden_size+4*case['target_seq_len']*c.intermediate_size
                     estimate+=8*a.generated_tokens*(c.vocab_size+c.hidden_size)
@@ -137,14 +138,20 @@ def main():
                                 progress.set(detail=f'{variant} warmup {warm_index+1}/{a.warmup} | '+label)
                                 generation(model,runner,ids,inputs,collect_outputs=not a.skip_numerical_checks)
                                 progress.set(warm_base+warm_index+1)
-                            # Profiler proof is outside timed trials. The tiny sequence
-                            # reruns the exact regional path, including original CUDA op.
+                            # Profile the exact one-token decode path at the real S.
+                            # Prefill is outside profiling: collecting every long
+                            # DeltaNet prefill operation can consume minutes and GB
+                            # of CPU trace memory without proving decode dispatch.
                             progress.set(detail=f'{variant} backend proof | '+label)
+                            proof_cache,_,_=prefill(model,ids[:,:-1])
                             before=call_count()
                             with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU,torch.profiler.ProfilerActivity.CUDA]) as prof:
-                                generation(model,runner,ids,inputs[:,:1],collect_outputs=not a.skip_numerical_checks)
+                                proof_hidden,proof_logits=runner.step(ids[:,-1:],proof_cache,
+                                    torch.tensor([[case['target_seq_len']-1]],device=ids.device))
+                                torch.cuda.synchronize()
                             proof=sorted({event.key for event in prof.key_averages()})
                             calls=call_count()-before
+                            del proof_cache,proof_hidden,proof_logits
                             if variant in ('B','D'):
                                 if calls!=len(full_attention_layers(c)) or not any('attention_kernel' in k or 'attention_runtime_kernel' in k for k in proof):
                                     raise RuntimeError('Custom CUDA path was not actually executed in every layer')

@@ -11,6 +11,20 @@ from .ops import decode
 from .compile import CompileTracker
 
 
+def generation_position_policy(config, context, steps, allow_extension=False):
+    end=context+steps-1
+    limit=config.max_position_embeddings
+    excess=max(0,end-limit)
+    if excess:
+        if not allow_extension:
+            raise ValueError(f'Generation KV length {end} exceeds native position limit {limit}; use --allow-position-extension explicitly for timing')
+        if config.model_type!='qwen2' or getattr(config,'rope_scaling',None):
+            raise ValueError('Position extension is only implemented for Qwen2 native default RoPE without scaling')
+    return dict(native_position_limit=limit,requested_kv_tokens_end=end,
+                position_extension_tokens=excess,
+                position_limit_policy='native_default_rope_extrapolation' if excess else 'within_native_limit')
+
+
 def layer_step(hidden,cos,sin,k,v,layer,backend,n_split):
     residual=hidden
     x=layer.input_layernorm(hidden)

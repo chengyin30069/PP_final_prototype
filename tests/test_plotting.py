@@ -8,12 +8,15 @@ import pandas as pd
 import pytest
 from flashdecoding.method_analysis import GROUP,LLM_METRICS,KERNEL_METRICS
 
-@pytest.mark.parametrize('kind',['kernel','llm'])
+@pytest.mark.parametrize('kind',['kernel','llm','long32k_llm'])
 def test_all_na_method_panel_renders_on_cpu(tmp_path,kind):
+    long32k=kind=='long32k_llm'
+    if long32k:kind='llm'
     base={k:'' for k in GROUP}
     base.update(run_id='all_na',input_source='longbench_e2e' if kind=='llm' else 'longbench_qkv',
                 dtype='fp16',gpu_name='Tesla T4',gpu_uuid='uuid',target_seq_len=32768,
                 requested_seq_lens='[128, 16384, 32768]',sample_count=0,status='unavailable',aliases='')
+    if long32k:base.update(input_source='long32k_e2e',dataset_revision='2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9')
     metrics=LLM_METRICS if kind=='llm' else KERNEL_METRICS
     rows=[]
     for method in ('ABCD' if kind=='llm' else ['custom_unsplit','custom_split']):

@@ -271,7 +271,7 @@ uv run python scripts/rebuild_t4_results.py \
 
 若目的目錄已存在，先檢查裡面的 `RESULTS.md`；要重新產生才加入 `--overwrite`。這項修復只重建已有量測，未執行完的模型／品質測試仍會保持未完成。
 
-兩張 T4 分開執行的入口（各開一個終端）：
+舊實驗入口（保留以重現歷史設定）：
 
 ```bash
 bash scripts/run_qwen25_quality.sh   # GPU 0：只跑 Qwen2.5-1.5B PPL/MMLU
@@ -279,3 +279,18 @@ bash scripts/run_qwen35_metrics.sh   # GPU 1：Qwen3.5-4B 128～16K 測速 + PPL
 ```
 
 兩者預設 full test、A/B/C/D、N=16；中斷後在同一命令加 `--resume`。輸出分別在 `results/runs/qwen25_quality_gpu0/` 和 `results/runs/qwen35_speed_quality_gpu1/`。Qwen3.5 的新版 HF 環境位於同 repo 的 `.venv-qwen35`，不更動原 `.venv`；B/D 替換 8 層 full attention，保留 24 層 linear attention。完整設定與編譯邊界見 [測速與品質協定](docs/t4_speed_quality.md)。
+
+## 新實驗：固定使用超過 32K token 的文章
+
+各開一個終端：
+
+```bash
+bash scripts/run_qwen25_long32k_speed.sh             # GPU 0：1.5B，128～32K 測速
+bash scripts/run_qwen35_2b_long32k_speed_quality.sh   # GPU 1：2B，128～32K 測速＋完整 PPL/MMLU
+```
+
+這兩支入口改用 LongBench v2：固定 25 篇在兩個 tokenizer 下都超過 32,768 token 的文章，
+所有長度與兩個模型共用文章 ID，不再受五個舊來源是否都有長文章影響。
+輸出使用全新目錄，不讀舊測速 CSV；最長長度先做 A/B/C/D 執行檢查。
+Qwen2.5 的 32K＋128 步依確認明確標記為原生 RoPE 超界測速。
+完整資料選取、metrics、品質協定與續跑方式見 [新長文章測速說明](docs/long32k_runs.md)。

@@ -24,6 +24,7 @@ def main():
     group_cols += [c for c in ['aggregation_scope','dataset_subset','numerical_checks'] if c in df.columns]
     for idx, (_, group) in enumerate(df.groupby(group_cols, dropna=False, sort=False)):
         first = group.iloc[0]
+        fixed_pool=str(first.dataset_revision)=='2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9'
         stem = f'{first.run_id}_{idx}'
         paths = {name: Path(a.outdir)/f'{stem}_{name}.png' for name in
                  ['latency_vs_context','speedup_vs_context','optimal_split_vs_context']}
@@ -34,7 +35,8 @@ def main():
                 f'{first.measurement_mode} | n={group.sample_count.min()}–{group.sample_count.max()} samples/S | '
                 f'model={str(first.model_revision)[:12] or "N/A"} | git={str(first.git_commit)[:12]}\n'
                 f'{first.timestamp} | kernel={first.kernel_version}'
-                + (' | AVAILABLE-SUBSET BALANCED; composition varies with S' if first.get('aggregation_scope')=='available_subsets_balanced'
+                + (' | SAME ARTICLES at every S; contexts >32K in both tokenizers' if fixed_pool else
+                   ' | AVAILABLE-SUBSET BALANCED; composition varies with S' if first.get('aggregation_scope')=='available_subsets_balanced'
                    else f' | SUPPLEMENTARY subset={first.dataset_subset}' if 'aggregation_scope' in group else ' | formal balanced cohort'))
         lengths = sorted(json.loads(first.requested_seq_lens))
         fig1, ax1 = plt.subplots(figsize=(10,7))
@@ -68,7 +70,7 @@ def main():
             labels=[str(s) for s in lengths]
             if first.get('aggregation_scope')=='available_subsets_balanced':
                 coverage=group.drop_duplicates('target_seq_len').set_index('target_seq_len')
-                labels=[f'{s}\nn={int(coverage.loc[s,"sample_count"])}\nsubsets={int(coverage.loc[s,"cohort_subset_count"])}' if s in coverage.index else f'{s}\nN/A' for s in lengths]
+                labels=[f'{s}\nn={int(coverage.loc[s,"sample_count"])}'+('' if fixed_pool else f'\nsubsets={int(coverage.loc[s,"cohort_subset_count"])}') if s in coverage.index else f'{s}\nN/A' for s in lengths]
             ax.set_xticks(lengths,labels=labels,fontsize=8)
             ax.set_xlabel('Attended KV tokens S')
             ax.set_ylabel(ylabel)

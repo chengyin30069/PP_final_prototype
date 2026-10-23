@@ -1,0 +1,63 @@
+"""The long-context workload must never silently drop or replace articles at long S."""
+from types import SimpleNamespace
+import pytest
+from scripts.prepare_long32k import select_documents, build_rows, TOKENIZERS
+from flashdecoding.capture import validate_manifest_row
+from flashdecoding.llm import generation_position_policy
+
+
+class Tokenizer:
+    def __init__(self, divisor=1):self.divisor=divisor
+    def encode(self, text, add_special_tokens=False, **kwargs):
+        return [ord(c) for c in text][::self.divisor]
+
+
+def records():
+    return [dict(_id=str(i),context='x'*(i+1)*20,question='why?',domain='test') for i in range(8)]
+
+
+def test_both_tokenizers_must_pass_and_selection_does_not_depend_on_input_order():
+    tokenizers={'a':Tokenizer(), 'b':Tokenizer(2)}
+    chosen=select_documents(records(),tokenizers,3,42,minimum_tokens=50)
+    assert chosen==select_documents(list(reversed(records())),tokenizers,3,42,minimum_tokens=50)
+    assert len({r['_id'] for r,_ in chosen})==3
+    assert all(min(lengths.values())>=50 for _,lengths in chosen)
+    with pytest.raises(ValueError,match='No output written'):
+        select_documents(records(),tokenizers,5,42,minimum_tokens=50)
+
+
+def test_same_articles_at_all_lengths_exact_tail_no_padding_and_valid_capture_rows():
+    tok=Tokenizer()
+    selected=select_documents(records(),{'a':tok},3,42,minimum_tokens=50)
+    model=next(iter(TOKENIZERS))
+    rows=build_rows(selected,tok,model,TOKENIZERS[model],[8,16,32],42,'asset','revision')
+    assert len(rows)==9
+    for length in [8,16,32]:
+        group=[r for r in rows if r['target_seq_len']==length]
+        assert [r['sample_id'] for r in group]==[r['_id'] for r,_ in selected]
+        assert all(r['balanced_cohort'] and r['samples_available']==3 for r in group)
+        for row in group:validate_manifest_row(row)
+    for sample in {r['sample_id'] for r in rows}:
+        group=[r for r in rows if r['sample_id']==sample]
+        assert len({r['sample_key'] for r in group})==1
+        assert group[0]['token_ids']==group[-1]['token_ids'][-8:]
+
+
+def test_different_question_ids_do_not_allow_repeating_the_same_context():
+    duplicated=[dict(_id=str(i),context='x'*100,question='why?',domain='test') for i in range(4)]
+    with pytest.raises(ValueError,match='found 1'):
+        select_documents(duplicated,{'a':Tokenizer()},2,42,minimum_tokens=50)
+
+
+def test_32k_plus_128_requires_explicit_native_rope_extrapolation():
+    c=SimpleNamespace(model_type='qwen2',max_position_embeddings=32768,rope_scaling=None)
+    assert generation_position_policy(c,32641,128)['position_extension_tokens']==0
+    with pytest.raises(ValueError,match='use --allow-position-extension'):
+        generation_position_policy(c,32768,128)
+    policy=generation_position_policy(c,32768,128,True)
+    assert policy['requested_kv_tokens_end']==32895 and policy['position_extension_tokens']==127
+    assert policy['position_limit_policy']=='native_default_rope_extrapolation'
+    assert c.max_position_embeddings==32768 and c.rope_scaling is None
+    c.rope_scaling={'rope_type':'dynamic'}
+    with pytest.raises(ValueError,match='without scaling'):
+        generation_position_policy(c,32768,128,True)
