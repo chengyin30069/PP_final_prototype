@@ -26,6 +26,7 @@ def main():
     p.add_argument('--limit', type=int)
     p.add_argument('--overwrite', action='store_true')
     p.add_argument('--skip-numerical-checks',action='store_true')
+    p.add_argument('--allow-position-extension',action='store_true')
     a = p.parse_args()
     dest = check_output(a.out_index, a.overwrite)
     env_path = check_output(dest.with_suffix('.env.json'), a.overwrite)
@@ -50,7 +51,7 @@ def main():
     failures = 0
     with dest.open('w') as out:
         for row in rows:
-            progress.set(detail=f'S={row["target_seq_len"]} subset={row.get("subset")} sample={row.get("sample_id")}')
+            progress.set(detail=f'S={row["target_seq_len"]} sample={row.get("sample_id")}')
             meta = {k:v for k,v in row.items() if k != 'token_ids'}
             meta.update(model_id=a.model, model_revision=sha, manifest_sha256=sha256_file(a.manifest),
                         manifest_path=str(Path(a.manifest).resolve()))
@@ -65,11 +66,11 @@ def main():
                     raise ValueError('Capture model must match manifest tokenizer model')
                 snapshot_path = Path(a.snapshot_dir) / f'{row["sample_key"]}_{row["target_seq_len"]}_layer{layer}_{sha[:12]}.pt'
                 check_output(snapshot_path, a.overwrite)
-                tensors, capture_meta = capture_prompt(model, row, layer, a.device,numerical_checks=not a.skip_numerical_checks)
+                tensors, capture_meta = capture_prompt(model, row, layer, a.device,numerical_checks=not a.skip_numerical_checks,allow_position_extension=a.allow_position_extension)
                 torch.save(tensors, snapshot_path)
                 meta.update(capture_meta, snapshot_path=str(snapshot_path.resolve()),
                             snapshot_sha256=sha256_file(snapshot_path), status='ok')
-                print(f'captured {row["subset"]}/{row["sample_id"]} S={row["target_seq_len"]}', flush=True)
+                print(f'captured {row["sample_id"]} S={row["target_seq_len"]}', flush=True)
             except Exception as exc:
                 failures += 1
                 meta.update(status='skipped' if isinstance(exc, (torch.cuda.OutOfMemoryError, MemoryError)) else 'failed',

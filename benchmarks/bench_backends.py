@@ -14,7 +14,7 @@ def main():
     from flashdecoding.backends import METHODS,make_method,verify_backend
     from flashdecoding.experiments import Experiment,load_snapshot,failure_status
     from flashdecoding.reference import attention_reference,error_metrics
-    from benchmarks.bench_kernel import time_call
+    from flashdecoding.measurement import time_call
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--snapshot-index',required=True)
     p.add_argument('--device',default='cuda:0')
@@ -40,7 +40,7 @@ def main():
     try:
         with torch.inference_mode():
             for case in cases:
-                progress.set(detail=f'S={case["target_seq_len"]} subset={case.get("subset")} prepare/warmup')
+                progress.set(detail=f'S={case["target_seq_len"]} prepare/warmup')
                 base=exp.base(case,'longbench_qkv')
                 base.update(warmup=a.warmup,repeats=a.repeats,torch_compile=False,compile_graph_breaks=0,
                             numerical_checks='disabled' if a.skip_numerical_checks else 'enabled',measurement_eligible=False)

@@ -8,7 +8,7 @@ from .build import KERNEL_VERSION,load_extension
 from .capture import tensor_hash
 from .env_check import environment,command
 from .io import check_output,sha256_file
-from benchmarks.bench_kernel import FIELDS
+from .measurement import FIELDS
 
 EXTRA=['compile_graph_count','compile_recompiles','compile_custom_op_nodes','compile_cold_start_ms',
        'first_generation_wall_ms','compile_backend_ms','compile_scope','custom_op_calls_proof','backend_proof',
@@ -72,10 +72,10 @@ class Experiment:
         row={key:self.env.get(key,'') for key in ['timestamp','git_commit','device_id','gpu_name','gpu_uuid',
              'sm_count','compute_capability','driver_version','cuda_runtime','pytorch_version','extension_sha256']}
         row.update(run_id=self.path.stem,measurement_mode='cuda_event',input_source=source,
-                   kernel_version=KERNEL_VERSION,dtype='fp16',dataset_name=case.get('dataset',''),dataset_subset=case.get('subset',''))
+                   kernel_version=KERNEL_VERSION,dtype='fp16',dataset_name=case.get('dataset',''))
         for key in ['dataset_revision','sample_id','sample_key','prompt_sha256','tokenizer_revision','truncation_policy',
                     'original_tokens','target_seq_len','observed_kv_tokens','layer_index','model_id','model_revision',
-                    'balanced_cohort','cohort_rank']:
+                    'article_rank']:
             row[key]=case.get(key,'')
         return row
 

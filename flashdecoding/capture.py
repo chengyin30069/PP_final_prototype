@@ -84,7 +84,7 @@ def capture_sdpa(attention, hkv):
 
 
 @torch.inference_mode()
-def capture_prompt(model, row, layer, device,numerical_checks=True):
+def capture_prompt(model, row, layer, device,numerical_checks=True,allow_position_extension=False):
     from .models import new_cache,head_dim,full_attention_layers
     from torch.nn.attention import sdpa_kernel, SDPBackend
     from . import flash_decode
@@ -92,8 +92,8 @@ def capture_prompt(model, row, layer, device,numerical_checks=True):
     config = model.config
     if config.model_type not in ['qwen2','qwen3_5_text','llama'] or getattr(config,'use_sliding_window',False):
         raise ValueError('Unsupported attention model architecture')
-    if row['target_seq_len'] > config.max_position_embeddings:
-        raise ValueError('Target S exceeds model max_position_embeddings')
+    from .llm import generation_position_policy
+    position_policy = generation_position_policy(config,row['target_seq_len'],1,allow_position_extension)
     s = row['target_seq_len']
     d = head_dim(config)
     cache_bytes = 4*len(full_attention_layers(config))*config.num_key_value_heads*s*d
@@ -142,4 +142,5 @@ def capture_prompt(model, row, layer, device,numerical_checks=True):
                                       head_dim=head_dim(config),
                                       num_hidden_layers=config.num_hidden_layers,
                                       max_position_embeddings=config.max_position_embeddings))
+    metadata.update(position_policy)
     return {name: state[name].cpu() for name in ('q','k','v')}, metadata

@@ -3,6 +3,9 @@ import torch
 
 
 def load_model(model_id,revision,device='cuda'):
+    from .workload import TOKENIZERS
+    if model_id not in TOKENIZERS or revision != TOKENIZERS[model_id]:
+        raise ValueError('Use one of the three supported models at its pinned revision')
     from transformers import AutoConfig,AutoModelForCausalLM
     config=AutoConfig.from_pretrained(model_id,revision=revision)
     if config.model_type=='qwen3_5':

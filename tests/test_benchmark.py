@@ -1,58 +1,45 @@
-"""Exercise the actual benchmark CLI and failure CSV contract on one GPU."""
-import os
-import subprocess
+"""Exercise the retained speed CLIs with QKV captured from a tiny local model."""
+import json
 import sys
-from pathlib import Path
 import pandas as pd
 import pytest
 import torch
+from flashdecoding.io import token_hash, sha256_file
 
 pytestmark=pytest.mark.skipif(not torch.cuda.is_available(),reason='CUDA required')
-ROOT=Path(__file__).resolve().parents[1]
 
 
-def run_bench(path, seq_len):
-    return subprocess.run([sys.executable,str(ROOT/'benchmarks/bench_kernel.py'),
-                           '--device','cuda:0','--preset','synthetic_quick',
-                           '--input-source','synthetic_test','--seq-lens',str(seq_len),
-                           '--splits','1','2','4','--warmup','2','--repeats','5',
-                           '--trials','2','--out',str(path)],capture_output=True,text=True,cwd=ROOT)
-
-
-def test_cli_writes_real_trials_and_refuses_overwrite(tmp_path):
-    path=tmp_path/'smoke.csv'
-    result=run_bench(path,129)
-    assert result.returncode==0,result.stdout+result.stderr
-    rows=pd.read_csv(path)
-    assert len(rows)==6 and rows.valid.all() and (rows.status=='ok').all()
-    assert (rows.total_latency_us>0).all()
-    assert (rows.estimated_peak_bytes>0).all()
-    assert (rows[rows.requested_n_split==1].scratch_bytes==0).all()
-    original=path.read_bytes()
-    again=run_bench(path,129)
-    assert again.returncode!=0 and 'pass --overwrite explicitly' in again.stderr
-    assert path.read_bytes()==original
-
-
-def test_preflight_skip_is_a_record_not_a_zero_time(tmp_path):
-    path=tmp_path/'memory-skip.csv'
-    result=run_bench(path,2**30)
-    assert result.returncode!=0
-    rows=pd.read_csv(path)
-    assert len(rows)==6 and (rows.status=='skipped').all()
-    assert not rows.valid.any()
-    assert rows.skip_reason.str.contains('conservative_memory_preflight').all()
-    assert rows.total_latency_us.isna().all()
-
-
-def test_cli_can_measure_without_running_numerical_gate(tmp_path):
-    path=tmp_path/'no_gate.csv'
-    result=subprocess.run([sys.executable,str(ROOT/'benchmarks/bench_kernel.py'),
-        '--preset','synthetic_quick','--input-source','synthetic_test','--seq-lens','129',
-        '--splits','1','2','--warmup','1','--repeats','2','--trials','1','--skip-numerical-checks','--out',str(path)],
-        capture_output=True,text=True,cwd=ROOT)
-    assert result.returncode==0,result.stdout+result.stderr
-    rows=pd.read_csv(path)
-    assert (rows.status=='ok').all() and rows.measurement_eligible.all()
-    assert not rows.valid.any() and rows.max_abs_error.isna().all()
-    assert (rows.numerical_checks=='disabled').all()
+@pytest.mark.parametrize('kind',['split','backend'])
+def test_real_capture_speed_csv_and_overwrite_contract(tmp_path,monkeypatch,kind):
+    from transformers import Qwen2Config,Qwen2ForCausalLM
+    from flashdecoding.capture import capture_prompt
+    from benchmarks import bench_kernel,bench_backends
+    config=Qwen2Config(vocab_size=256,hidden_size=256,intermediate_size=512,num_hidden_layers=2,
+                       num_attention_heads=4,num_key_value_heads=2,max_position_embeddings=256,use_sliding_window=False)
+    config._attn_implementation='sdpa'
+    model=Qwen2ForCausalLM(config).eval().half().cuda()
+    ids=list(range(128))
+    row=dict(token_ids=ids,status='ok',dataset='LongBench-v2',sample_id='local-development-only',sample_key='local',
+             target_seq_len=128,prompt_sha256=token_hash(ids),prefill_tokens=127,decode_tokens=1,decode_token_id=127,
+             article_rank=0,model_id='local-model',model_revision='local-revision',tokenizer_revision='local-revision',dataset_revision='local-data')
+    tensors,meta=capture_prompt(model,row,1,'cuda:0',numerical_checks=False)
+    snapshot=tmp_path/'qkv.pt';torch.save(tensors,snapshot)
+    row.update(meta,snapshot_path=str(snapshot),snapshot_sha256=sha256_file(snapshot))
+    row.pop('token_ids')
+    index=tmp_path/'qkv.jsonl';index.write_text(json.dumps(row)+'\n')
+    output=tmp_path/(kind+'.csv')
+    args=[kind,'--snapshot-index',str(index),'--seq-lens','128','--warmup','1','--repeats','2','--trials','2',
+          '--skip-numerical-checks','--out',str(output)]
+    if kind=='split':args+=['--splits','1','4','16']
+    else:args+=['--methods','custom_unsplit','custom_split','sdpa_efficient']
+    main=bench_kernel.main if kind=='split' else bench_backends.main
+    monkeypatch.setattr(sys,'argv',args)
+    main()
+    rows=pd.read_csv(output)
+    assert len(rows)==6 and (rows.status=='ok').all()
+    assert rows.measurement_eligible.all() and not rows.valid.any()
+    assert (rows.numerical_checks=='disabled').all() and (rows.total_latency_us>0).all()
+    assert 'dataset_subset' not in rows
+    original=output.read_bytes()
+    with pytest.raises(FileExistsError):main()
+    assert output.read_bytes()==original

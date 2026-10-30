@@ -2,7 +2,6 @@ import copy
 import pytest
 from flashdecoding.capture import validate_manifest_row
 from flashdecoding.io import token_hash, check_output
-from scripts.prepare_longbench import select_bucket
 
 
 def manifest_row():
@@ -20,15 +19,6 @@ def test_manifest_hash_and_length_gate():
         bad = copy.deepcopy(row); bad[field] = value
         with pytest.raises(ValueError):
             validate_manifest_row(bad)
-
-
-def test_sampling_is_unique_deterministic_and_never_pads():
-    candidates = [dict(sample_id=str(i),token_ids=list(range(i+3))) for i in range(10)]
-    first = select_bucket(candidates,8,10,42)
-    assert first == select_bucket(list(reversed(candidates)),8,10,42)
-    assert len(first) == 5
-    assert len({r['sample_id'] for r in first}) == 5
-    assert all(len(r['token_ids']) >= 8 for r in first)
 
 
 def test_no_accidental_overwrite(tmp_path):

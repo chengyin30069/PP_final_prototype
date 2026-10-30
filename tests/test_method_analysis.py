@@ -6,13 +6,13 @@ from benchmarks.bench_llm import ALIASES
 
 def rows():
     result=[]
-    for subset in ['qasper','multi_news']:
+    for article_group in ['first','second']:
         for rank in range(2):
             for trial in range(3):
                 for variant,time in zip('ABCD',[100,50,80,32]):
                     row={k:'' for k in GROUP}
-                    row.update(run_id='test',input_source='longbench_e2e',sample_id=f'{subset}-{rank}',sample_key=f'{subset}-{rank}',
-                               dataset_subset=subset,cohort_rank=rank,balanced_cohort=True,status='ok',valid=True,
+                    row.update(run_id='test',input_source='longbench_e2e',sample_id=f'{article_group}-{rank}',sample_key=f'{article_group}-{rank}',
+                               status='ok',valid=True,
                                target_seq_len=512,method=variant,variant=variant,trial=trial,reference_tokens_sha256='same',
                                model_revision='modelsha',dataset_revision='datasha',tokenizer_revision='toksha',prompt_sha256='hash',
                                aliases=variant+'|H'+str(ord(variant)-ord('A')),skip_reason='')
@@ -44,13 +44,13 @@ def test_missing_compiled_variant_never_produces_fake_interaction():
     assert d.status=='unavailable' and pd.isna(d.decode_ms_per_token_median)
 
 
-def test_different_reference_tokens_excluded_and_subsets_rebalanced():
+def test_different_reference_tokens_excluded_without_dropping_other_articles():
     data=rows()
     for r in data:
-        if r['sample_id']=='qasper-0' and r['variant']=='B':r['reference_tokens_sha256']='different'
+        if r['sample_id']=='first-0' and r['variant']=='B':r['reference_tokens_sha256']='different'
     tables=summarize_methods(pd.DataFrame(data),'llm')
-    assert (tables['summary'].sample_count==2).all()
-    assert set(tables['cohorts'][0]['selected_sample_keys'])=={'qasper-1','multi_news-0'}
+    assert (tables['summary'].sample_count==3).all()
+    assert set(tables['cohorts'][0]['selected_sample_keys'])=={'first-1','second-0','second-1'}
 
 
 def test_model_gate_does_not_accept_different_vectors():
@@ -72,37 +72,22 @@ def test_explicit_no_gate_timings_keep_factorial_metrics_without_claiming_validi
     assert (summarize_methods(raw,'llm')['summary'].sample_count==0).all()
 
 
-def test_supplementary_long_context_keeps_pairing_and_failed_rows_excluded():
-    from flashdecoding.subsets import per_subset
-    short=rows()
-    long=[dict(r,target_seq_len=16384,balanced_cohort=False) for r in short if r['dataset_subset']=='qasper']
-    missing=[dict(r,target_seq_len=16384,balanced_cohort=False,status='skipped',valid=False,sample_key='',sample_id='')
-             for r in short if r['dataset_subset']=='multi_news']
-    raw=pd.DataFrame(short+long+missing)
-    formal=summarize_methods(raw,'llm')['summary']
-    assert (formal[formal.target_seq_len==16384].sample_count==0).all()
-    supplementary=per_subset(raw,'llm')
-    point=supplementary['interactions'][supplementary['interactions'].target_seq_len==16384]
-    assert set(point.dataset_subset)=={'qasper'}
-    assert (point.interaction_ratio_median==1.25).all()
-    assert not raw[raw.target_seq_len==16384].balanced_cohort.any()
 
-
-def test_available_subset_overview_preserves_factorial_pairing_and_scope():
-    import json
-    short=rows()
-    long=[dict(r,target_seq_len=16384,balanced_cohort=False) for r in short if r['dataset_subset']=='qasper']
-    missing=[dict(r,target_seq_len=16384,status='skipped',valid=False,sample_key='',sample_id='')
-             for r in short if r['dataset_subset']=='multi_news']
-    raw=pd.DataFrame(short+long+missing)
-    tables=summarize_methods(raw,'llm','available-subsets')
-    points=tables['summary'][tables['summary'].target_seq_len==16384]
-    assert set(points.method)==set('ABCD')
-    assert (points.sample_count==2).all() and points.sample_cohort.nunique()==1
-    assert json.loads(points.iloc[0].subset_sample_counts)=={'qasper':2}
-    factors=tables['interactions']
-    assert set(factors.aggregation_scope)=={'available_subsets_balanced'}
-    assert (factors.interaction_ratio_median==1.25).all()
-    raw.loc[(raw.target_seq_len==16384)&(raw.sample_key=='qasper-0')&(raw.variant=='D'),'reference_tokens_sha256']='different'
-    points=summarize_methods(raw,'llm','available-subsets')['summary']
-    assert (points[points.target_seq_len==16384].sample_count==1).all()
+def test_split_sweep_pairs_all_n_without_subset_balancing():
+    from flashdecoding.method_analysis import KERNEL_METRICS
+    data=[]
+    for article in ['a','b']:
+        for n,latency in [(1,10),(4,5),(16,4.99)]:
+            row={k:'' for k in GROUP}
+            row.update(sample_id=article,sample_key=article,algorithm=f'N={n}',status='ok',valid=True,
+                       target_seq_len=65536,trial=0,model_revision='model',dataset_revision='data',
+                       tokenizer_revision='tokenizer',prompt_sha256='prompt',skip_reason='')
+            row.update({m:latency for m in KERNEL_METRICS})
+            data.append(row)
+    # Article b has no N=16 measurement: exclude it from all paired curves.
+    data[-1]['status']='failed'
+    result=summarize_methods(pd.DataFrame(data),'split')
+    summary=result['summary'].set_index('method')
+    assert (summary.sample_count==1).all()
+    assert summary.loc['N=4','paired_speedup_median']==2
+    assert result['cohorts'][0]['selected_sample_keys']==['a']

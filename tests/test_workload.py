@@ -1,7 +1,7 @@
 """The long-context workload must never silently drop or replace articles at long S."""
 from types import SimpleNamespace
 import pytest
-from scripts.prepare_long32k import select_documents, build_rows, TOKENIZERS
+from scripts.prepare_longbench import select_documents, build_rows, TOKENIZERS
 from flashdecoding.capture import validate_manifest_row
 from flashdecoding.llm import generation_position_policy
 
@@ -35,7 +35,7 @@ def test_same_articles_at_all_lengths_exact_tail_no_padding_and_valid_capture_ro
     for length in [8,16,32]:
         group=[r for r in rows if r['target_seq_len']==length]
         assert [r['sample_id'] for r in group]==[r['_id'] for r,_ in selected]
-        assert all(r['balanced_cohort'] and r['samples_available']==3 for r in group)
+        assert all(r['samples_available']==3 for r in group)
         for row in group:validate_manifest_row(row)
     for sample in {r['sample_id'] for r in rows}:
         group=[r for r in rows if r['sample_id']==sample]

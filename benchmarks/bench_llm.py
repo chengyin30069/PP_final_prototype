@@ -1,4 +1,4 @@
-"""Paired teacher-forced Qwen decode and E2E experiment on one T4."""
+"""Paired teacher-forced model decode and E2E experiment on one T4."""
 import argparse
 import gc
 import json
@@ -32,7 +32,7 @@ def main():
     p.add_argument('--model-revision',default='989aa7980e4cf806f80c7fef2b1adb7bc71aa306')
     p.add_argument('--variants',nargs='+',choices=ALIASES,default=list(ALIASES))
     p.add_argument('--seq-lens',nargs='+',type=int)
-    p.add_argument('--samples-per-subset',type=int)
+    p.add_argument('--samples',type=int)
     p.add_argument('--generated-tokens',type=int,default=128)
     p.add_argument('--warmup',type=int,default=2,help='full untimed generations per variant')
     p.add_argument('--repeats',type=int,default=1,help='complete generations per raw trial')
@@ -48,7 +48,7 @@ def main():
     a=p.parse_args()
     if min(a.generated_tokens,a.warmup,a.repeats,a.trials,a.n_split)<1:p.error('Counts must be positive')
     if a.model_nrmse_tol<=0 or not -1<=a.model_cosine_min<=1:p.error('Invalid model sanity thresholds')
-    if a.samples_per_subset is not None and a.samples_per_subset<1:p.error('--samples-per-subset must be positive')
+    if a.samples is not None and a.samples<1:p.error('--samples must be positive')
     variants=list(dict.fromkeys(ALIASES[v] for v in a.variants))
     exp=Experiment(a.out,a.device,vars(a),a.overwrite)
     sha=HfApi().repo_info(a.model,revision=a.model_revision).sha
@@ -79,17 +79,17 @@ def main():
     rng=random.Random(a.seed)
     cases=read_jsonl(a.manifest)
     if a.seq_lens:cases=[r for r in cases if r['target_seq_len'] in a.seq_lens]
-    if a.samples_per_subset:
-        cases=[r for r in cases if r.get('cohort_rank',0)<a.samples_per_subset]
+    if a.samples:
+        cases=[r for r in cases if r.get('article_rank',0)<a.samples]
     case_work=1+len(variants)*(a.warmup+1+a.trials*a.repeats)
     progress.total=len(cases)*case_work
     try:
         with torch.inference_mode(),sdpa_kernel(SDPBackend.EFFICIENT_ATTENTION):
             for case_index,case in enumerate(cases):
                 case_base=case_index*case_work
-                label=f'S={case["target_seq_len"]} subset={case.get("subset")} sample={str(case.get("sample_id"))[:10]}'
+                label=f'S={case["target_seq_len"]} sample={str(case.get("sample_id"))[:10]}'
                 progress.set(case_base,detail=label+' preflight')
-                base=exp.base(case,'long32k_e2e' if case.get('dataset','').startswith('LongBench-v2-long') else 'longbench_e2e')
+                base=exp.base(case,'longbench_e2e')
                 base.update(model_id=a.model,model_revision=sha,model_nrmse_tol='' if a.skip_numerical_checks else a.model_nrmse_tol,
                             model_cosine_min='' if a.skip_numerical_checks else a.model_cosine_min,prefill_backend='sdpa_efficient',batch=1,
                             numerical_checks='disabled' if a.skip_numerical_checks else 'enabled',measurement_eligible=False,

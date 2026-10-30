@@ -1,4 +1,4 @@
-"""T4-only paired kernel sweep, reusable storage, independent raw trials."""
+"""LongBench v2 real-QKV split sweep, reusable storage, independent raw trials."""
 import argparse
 import csv
 import datetime
@@ -10,54 +10,34 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from flashdecoding.io import check_output, read_jsonl, sha256_file
 from flashdecoding.progress import Progress
 
-FIELDS = '''run_id,timestamp,git_commit,device_id,gpu_name,gpu_uuid,sm_count,compute_capability,driver_version,cuda_runtime,pytorch_version,torch_compile,compile_graph_breaks,measurement_mode,input_source,dataset_name,dataset_revision,dataset_subset,sample_id,sample_key,prompt_sha256,tokenizer_revision,truncation_policy,original_tokens,target_seq_len,observed_kv_tokens,layer_index,model_id,model_revision,algorithm,backend,backend_actual,batch,heads_q,heads_kv,head_dim,dtype,requested_n_split,effective_n_split,chunk_tokens_min,chunk_tokens_max,trial,run_order,warmup,repeats,total_latency_us,stage1_latency_us,stage2_latency_us,scratch_bytes,peak_allocated_bytes,max_abs_error,mean_abs_error,valid,status,skip_reason,nonfinite_count,kernel_version,balanced_cohort,cohort_rank,extension_sha256,sm_clock_mhz,memory_clock_mhz,power_draw_w,temperature_c,estimated_peak_bytes'''.split(',')
-
-
-FIELDS+=['numerical_checks','measurement_eligible']
+from flashdecoding.measurement import FIELDS, time_call
 
 
 def parse_args():
-    import yaml
+    from flashdecoding.workload import LENGTHS
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--device', default='cuda:0')
-    p.add_argument('--preset', choices=['synthetic_quick', 'longbench_quick', 'longbench_full'], required=True)
-    p.add_argument('--input-source', choices=['synthetic_test', 'longbench_qkv'], required=True)
-    p.add_argument('--snapshot-index')
+    p.add_argument('--snapshot-index', required=True)
     p.add_argument('--out', required=True)
     p.add_argument('--overwrite', action='store_true')
-    p.add_argument('--skip-numerical-checks', action='store_true',help='timing only; correctness is not asserted')
-    for arg in ['seq-lens', 'splits']:
-        p.add_argument('--'+arg, type=int, nargs='+')
-    for arg in ['batch', 'heads-q', 'heads-kv', 'head-dim', 'warmup', 'repeats', 'trials', 'seed']:
-        p.add_argument('--'+arg, type=int)
+    p.add_argument('--skip-numerical-checks', action='store_true')
+    p.add_argument('--seq-lens', type=int, nargs='+', default=LENGTHS)
+    p.add_argument('--splits', type=int, nargs='+', default=[1,2,4,8,16,32,64,128])
+    p.add_argument('--warmup', type=int, default=50)
+    p.add_argument('--repeats', type=int, default=200)
+    p.add_argument('--trials', type=int, default=5)
+    p.add_argument('--seed', type=int, default=42)
     a = p.parse_args()
-    defaults = dict(batch=1, heads_q=12, heads_kv=2, head_dim=128, snapshot_index=None)
-    defaults.update(yaml.safe_load((Path(__file__).parent/'configs'/f'{a.preset}.yaml').read_text()))
-    for key, value in vars(a).items():
-        if value is not None:
-            defaults[key] = value
-    if defaults['measurement'] != 'cuda_event':
-        p.error('Only separately labelled CUDA Event measurement is implemented')
-    if min(defaults['seq_lens']+defaults['splits']) < 1 or min(defaults['repeats'],defaults['trials']) < 1 or defaults['warmup'] < 0:
-        p.error('Lengths/splits/repeats/trials must be positive; warmup >= 0')
-    if a.input_source == 'longbench_qkv' and not a.snapshot_index:
-        p.error('--snapshot-index is required for longbench_qkv')
-    if a.input_source == 'synthetic_test' and a.snapshot_index:
-        p.error('Synthetic inputs cannot use a dataset snapshot index')
-    defaults['splits'] = sorted(set(defaults['splits']))
-    if 1 not in defaults['splits']:
-        p.error('Include N=1 for paired baseline')
-    return argparse.Namespace(**defaults)
-
-
-def time_call(fn, repeats):
-    import torch
-    start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
-    start.record()
-    for _ in range(repeats):
-        fn()
-    end.record(); end.synchronize()
-    return start.elapsed_time(end)*1000/repeats
+    if not set(a.seq_lens)<=set(LENGTHS):p.error('Unsupported context length')
+    if min(a.splits+[a.repeats,a.trials])<1 or a.warmup<0:p.error('Invalid counts')
+    a.splits=sorted(set(a.splits))
+    if 1 not in a.splits:p.error('Include N=1 for paired baseline')
+    cases=read_jsonl(a.snapshot_index)
+    shape=next((r['model_config'] for r in cases if r.get('status')=='ok'),None)
+    if shape is None:p.error('No captured QKV snapshots')
+    a.batch=1
+    a.heads_q=shape['heads_q'];a.heads_kv=shape['heads_kv'];a.head_dim=shape['head_dim']
+    return a
 
 
 def main():
@@ -82,20 +62,11 @@ def main():
                stage_timing='separate repeats of stage1 and stage2; sum need not equal total',
                allocator='all workspaces preallocated per snapshot outside timing',
                telemetry_sampling='before each trial, outside timed regions; shared by its split candidates')
-    if a.snapshot_index:
-        env['snapshot_index_sha256'] = sha256_file(a.snapshot_index)
-        all_cases = read_jsonl(a.snapshot_index)
-        env['model_revisions'] = sorted({r.get('model_revision','') for r in all_cases})
-        env['tokenizer_revisions'] = sorted({r.get('tokenizer_revision','') for r in all_cases})
-        env['manifest_hashes'] = sorted({r.get('manifest_sha256','') for r in all_cases})
-        cases = [r for r in all_cases if r['target_seq_len'] in a.seq_lens]
-        present = {r['target_seq_len'] for r in cases}
-        cases += [dict(target_seq_len=s, status='skipped', skip_reason='no_snapshot_for_requested_length')
-                  for s in a.seq_lens if s not in present]
-    else:
-        cases = [dict(target_seq_len=s, status='ok', sample_id=f'synthetic-seed{a.seed}',
-                      sample_key=f'synthetic-seed{a.seed}', balanced_cohort=True, cohort_rank=0)
-                 for s in a.seq_lens]
+    env['snapshot_index_sha256'] = sha256_file(a.snapshot_index)
+    all_cases = read_jsonl(a.snapshot_index)
+    env['model_revisions'] = sorted({r.get('model_revision','') for r in all_cases})
+    env['tokenizer_revisions'] = sorted({r.get('tokenizer_revision','') for r in all_cases})
+    cases = [r for r in all_cases if r['target_seq_len'] in a.seq_lens]
     progress=Progress(len(cases)*a.trials*len(a.splits),unit='trials',label='kernel')
     progress.set(detail='loading CUDA extension')
     env_path.write_text(json.dumps(env, indent=2))
@@ -107,7 +78,7 @@ def main():
     base = {k:env.get(k, '') for k in ['git_commit','device_id','gpu_name','gpu_uuid','sm_count',
                                      'compute_capability','cuda_runtime','pytorch_version','extension_sha256']}
     base.update(run_id=run_id, timestamp=now, driver_version=driver, torch_compile=False,
-                compile_graph_breaks='', measurement_mode='cuda_event', input_source=a.input_source,
+                compile_graph_breaks='', measurement_mode='cuda_event', input_source='longbench_qkv',
                 kernel_version=KERNEL_VERSION, backend='custom_cuda', backend_actual=KERNEL_VERSION,
                 dtype='fp16', warmup=a.warmup, repeats=a.repeats,
                 numerical_checks='disabled' if a.skip_numerical_checks else 'enabled',measurement_eligible=False)
@@ -115,14 +86,14 @@ def main():
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         for case in cases:
-            row_base = dict(base, dataset_name=case.get('dataset',''), dataset_subset=case.get('subset',''))
+            row_base = dict(base, dataset_name=case.get('dataset',''))
             for key in ['dataset_revision','sample_id','sample_key','prompt_sha256','tokenizer_revision',
                         'truncation_policy','original_tokens','target_seq_len','observed_kv_tokens',
-                        'layer_index','model_id','model_revision','balanced_cohort','cohort_rank']:
+                        'layer_index','model_id','model_revision','article_rank']:
                 row_base[key] = case.get(key, '')
             row_base.update(batch=a.batch,heads_q=a.heads_q,heads_kv=a.heads_kv,head_dim=a.head_dim)
             s = int(case['target_seq_len'])
-            progress.set(detail=f'S={s} subset={case.get("subset","synthetic")} sample={case.get("sample_id")} prepare/warmup')
+            progress.set(detail=f'S={s} sample={case.get("sample_id")} prepare/warmup')
             workspaces, metrics = {}, {}
             prep_error = None
             prep_status = 'failed'
@@ -143,27 +114,20 @@ def main():
                 if row_base['estimated_peak_bytes'] > free_bytes*.9:
                     prep_status = 'skipped'
                     raise MemoryError(f'conservative_memory_preflight: estimated {row_base["estimated_peak_bytes"]} bytes, free {free_bytes}')
-                if a.input_source == 'synthetic_test':
-                    gen = torch.Generator(device=a.device).manual_seed(a.seed+s)
-                    q = torch.randn(a.batch,a.heads_q,1,a.head_dim,device=a.device,dtype=torch.float16,generator=gen)
-                    k = torch.randn(a.batch,a.heads_kv,s,a.head_dim,device=a.device,dtype=torch.float16,generator=gen)
-                    v = torch.randn(k.shape,device=a.device,dtype=torch.float16,generator=gen)
-                    row_base['observed_kv_tokens'] = s
-                else:
-                    if not case.get('sample_id') or not case.get('model_revision') or not case.get('prompt_sha256'):
-                        raise ValueError('Untraceable LongBench snapshot')
-                    if sha256_file(case['snapshot_path']) != case['snapshot_sha256']:
-                        raise ValueError('Snapshot file hash mismatch')
-                    tensors = torch.load(case['snapshot_path'], map_location='cpu', weights_only=True)
-                    for key in ('q','k','v'):
-                        if tensor_hash(tensors[key]) != case['qkv_sha256'][key]:
-                            raise ValueError(f'{key} activation hash mismatch')
-                    q,k,v = (tensors[key].to(a.device) for key in ('q','k','v'))
-                    if k.shape[-2] != s or case['observed_kv_tokens'] != s:
-                        raise ValueError('Observed/manifest/snapshot S mismatch')
-                    for key, actual in [('batch',q.shape[0]), ('heads_q',q.shape[1]), ('heads_kv',k.shape[1]), ('head_dim',q.shape[-1])]:
-                        if actual != getattr(a,key):
-                            raise ValueError(f'Snapshot {key}={actual} differs from configured {getattr(a,key)}; use explicit shape flags')
+                if not case.get('sample_id') or not case.get('model_revision') or not case.get('prompt_sha256'):
+                    raise ValueError('Untraceable LongBench snapshot')
+                if sha256_file(case['snapshot_path']) != case['snapshot_sha256']:
+                    raise ValueError('Snapshot file hash mismatch')
+                tensors = torch.load(case['snapshot_path'], map_location='cpu', weights_only=True)
+                for key in ('q','k','v'):
+                    if tensor_hash(tensors[key]) != case['qkv_sha256'][key]:
+                        raise ValueError(f'{key} activation hash mismatch')
+                q,k,v = (tensors[key].to(a.device) for key in ('q','k','v'))
+                if k.shape[-2] != s or case['observed_kv_tokens'] != s:
+                    raise ValueError('Observed/manifest/snapshot S mismatch')
+                for key, actual in [('batch',q.shape[0]), ('heads_q',q.shape[1]), ('heads_kv',k.shape[1]), ('head_dim',q.shape[-1])]:
+                    if actual != getattr(a,key):
+                        raise ValueError(f'Snapshot {key}={actual} differs from configured {getattr(a,key)}')
                 row_base.update(batch=q.shape[0],heads_q=q.shape[1],heads_kv=k.shape[1],head_dim=q.shape[-1])
                 expected = None if a.skip_numerical_checks else attention_reference(q,k,v)
                 for n in a.splits:
