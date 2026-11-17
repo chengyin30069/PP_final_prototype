@@ -14,7 +14,7 @@ def main():
     from flashdecoding.backends import METHODS,make_method,verify_backend
     from flashdecoding.experiments import Experiment,load_snapshot,failure_status
     from flashdecoding.reference import attention_reference,error_metrics
-    from flashdecoding.measurement import time_call
+    from flashdecoding.measurement import MEASUREMENT_MODES,l2_flush_metadata,time_call
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--snapshot-index',required=True)
     p.add_argument('--device',default='cuda:0')
@@ -28,11 +28,14 @@ def main():
     p.add_argument('--out',required=True)
     p.add_argument('--overwrite',action='store_true')
     p.add_argument('--skip-numerical-checks',action='store_true',help='timing only; correctness is not asserted')
+    p.add_argument('--flush-l2',action='store_true',help='evict L2 before every timed call (rows get measurement_mode=cuda_event_l2flush)')
     a=p.parse_args()
     if min(a.n_split,a.repeats,a.trials)<1 or a.warmup<0:p.error('Invalid counts')
     exp=Experiment(a.out,a.device,vars(a),a.overwrite)
     exp.env.update(snapshot_index_sha256=sha256_file(a.snapshot_index),backend_proofs={},
-                   allocation_contract='custom output/scratch reused; eager/SDPA public APIs allocate output; GQA repeats included')
+                   allocation_contract='custom output/scratch reused; eager/SDPA public APIs allocate output; GQA repeats included',
+                   l2_flush=dict(enabled=True,**l2_flush_metadata()) if a.flush_l2 else dict(enabled=False))
+    exp.save_env()
     rng=random.Random(a.seed)
     cases=read_jsonl(a.snapshot_index)
     if a.seq_lens:cases=[r for r in cases if r['target_seq_len'] in a.seq_lens]
@@ -42,7 +45,7 @@ def main():
             for case in cases:
                 progress.set(detail=f'S={case["target_seq_len"]} prepare/warmup')
                 base=exp.base(case,'longbench_qkv')
-                base.update(warmup=a.warmup,repeats=a.repeats,torch_compile=False,compile_graph_breaks=0,
+                base.update(warmup=a.warmup,repeats=a.repeats,torch_compile=False,compile_graph_breaks=0,measurement_mode=MEASUREMENT_MODES[a.flush_l2],
                             numerical_checks='disabled' if a.skip_numerical_checks else 'enabled',measurement_eligible=False)
                 prepared={}
                 try:
@@ -83,12 +86,12 @@ def main():
                         if fn:
                             try:
                                 torch.cuda.reset_peak_memory_stats(a.device)
-                                row.update(total_latency_us=time_call(fn,a.repeats),status='ok',measurement_eligible=True,
+                                row.update(total_latency_us=time_call(fn,a.repeats,a.flush_l2),status='ok',measurement_eligible=True,
                                            scratch_bytes=ws.scratch_bytes if ws else '',
                                            peak_allocated_bytes=torch.cuda.max_memory_allocated(a.device))
                                 if ws:
-                                    row.update(stage1_latency_us=time_call(ws.stage1,a.repeats),
-                                               stage2_latency_us=time_call(ws.stage2,a.repeats) if ws.n>1 else 0.)
+                                    row.update(stage1_latency_us=time_call(ws.stage1,a.repeats,a.flush_l2),
+                                               stage2_latency_us=time_call(ws.stage2,a.repeats,a.flush_l2) if ws.n>1 else 0.)
                             except Exception as exc:row.update(status=failure_status(exc),valid=False,skip_reason=str(exc))
                         exp.write(row)
                         progress.advance(detail=f'S={case["target_seq_len"]} {method} {row["status"]}')

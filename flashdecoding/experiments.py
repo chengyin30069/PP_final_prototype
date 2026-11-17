@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 from .build import KERNEL_VERSION,load_extension
 from .capture import tensor_hash
-from .env_check import environment,command
+from .env_check import environment,command,TARGET_GPU
 from .io import check_output,sha256_file
 from .measurement import FIELDS
 
@@ -48,7 +48,7 @@ class Experiment:
         self.path=check_output(out,overwrite)
         self.env_path=check_output(self.path.with_suffix('.env.json'),overwrite)
         self.env=environment(device)
-        if self.env.get('gpu_name')!='Tesla T4': raise RuntimeError('Requires one Tesla T4')
+        if self.env.get('gpu_name')!=TARGET_GPU: raise RuntimeError(f'Requires one {TARGET_GPU}')
         torch.cuda.set_device(device)
         torch.backends.cuda.matmul.allow_tf32=False
         load_extension()

@@ -60,6 +60,7 @@ def main():
     p.add_argument('--trials',type=int)
     p.add_argument('--n-split',type=int,default=16)
     p.add_argument('--splits',nargs='+',type=int,default=[1,2,4,8,16,32,64,128])
+    p.add_argument('--flush-l2',action='store_true',help='split/backends kernel timings evict L2 before every call (LLM stage unaffected)')
     p.add_argument('--stage-timeout-seconds',type=int,default=0)
     p.add_argument('--model',choices=MODELS,required=True)
     p.add_argument('--with-quality',action='store_true',help='run PPL and MMLU after speed measurements')
@@ -92,7 +93,8 @@ def main():
     a.splits=sorted(set(a.splits))
     if min(a.splits)<1 or 1 not in a.splits:p.error('--splits must be positive and include 1')
     probe=subprocess.run(['nvidia-smi','-i',a.gpu,'--query-gpu=uuid,name,driver_version','--format=csv,noheader'],capture_output=True,text=True)
-    if probe.returncode or 'Tesla T4' not in probe.stdout:p.error('Selected physical GPU must be an accessible Tesla T4: '+probe.stderr)
+    target=os.environ.get('FLASHDECODING_GPU', 'Tesla T4')
+    if probe.returncode or target not in probe.stdout:p.error(f'Selected physical GPU must be an accessible {target}: '+probe.stderr)
     out=Path(a.outdir) if a.outdir else ROOT/'results/runs'/(a.model_key+'_'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
     out=out.resolve()
     if out.exists() and not a.resume:p.error(f'{out} exists; use --resume or a new directory')
@@ -109,7 +111,7 @@ def main():
     report_path=out/'run.json'
     report=json.loads(report_path.read_text()) if a.resume else dict(config=config,fingerprint=fingerprint,stages={},pipeline_completed=False)
     if report['fingerprint']!=fingerprint:p.error('Configuration/source changed; use a new run directory')
-    env=dict(os.environ,CUDA_VISIBLE_DEVICES=a.gpu,TORCH_CUDA_ARCH_LIST='7.5',TOKENIZERS_PARALLELISM='false')
+    env=dict(os.environ,CUDA_VISIBLE_DEVICES=a.gpu,TORCH_CUDA_ARCH_LIST=os.environ.get('TORCH_CUDA_ARCH_LIST','7.5'),TOKENIZERS_PARALLELISM='false')
     env['PATH']=str(Path(a.python_executable).parent if a.python_executable else Path(uv).parent)+os.pathsep+env.get('PATH','')
     def save():report_path.write_text(json.dumps(report,indent=2)+'\n')
     save()
@@ -216,7 +218,8 @@ def main():
         run('capture',['scripts/capture_longbench_qkv.py','--manifest',str(manifest),'--model',a.model,'--model-revision',a.model_revision,
                        '--skip-numerical-checks',*extension,
                        '--out-index',str(index),'--snapshot-dir',str(out/'snapshots')],[index,index.with_suffix('.env.json'),out/'snapshots'])
-        kernel_defaults=['--warmup',str(cfg['warmup']),'--repeats',str(cfg['repeats']),'--trials',str(cfg['trials']),'--skip-numerical-checks']
+        kernel_defaults=['--warmup',str(cfg['warmup']),'--repeats',str(cfg['repeats']),'--trials',str(cfg['trials']),'--skip-numerical-checks',
+                         *(['--flush-l2'] if a.flush_l2 else [])]
         split=out/'raw/split.csv'
         run('split',['benchmarks/bench_kernel.py','--snapshot-index',str(index),'--seq-lens',*map(str,cfg['lengths']),
             '--splits',*map(str,a.splits),*kernel_defaults,'--out',str(split)],[split,split.with_suffix('.env.json')])

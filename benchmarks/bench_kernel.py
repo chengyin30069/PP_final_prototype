@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from flashdecoding.io import check_output, read_jsonl, sha256_file
 from flashdecoding.progress import Progress
 
-from flashdecoding.measurement import FIELDS, time_call
+from flashdecoding.measurement import FIELDS, MEASUREMENT_MODES, l2_flush_metadata, time_call
 
 
 def parse_args():
@@ -27,6 +27,8 @@ def parse_args():
     p.add_argument('--repeats', type=int, default=200)
     p.add_argument('--trials', type=int, default=5)
     p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--flush-l2', action='store_true',
+                   help='evict L2 before every timed call (cold-cache timing; rows get measurement_mode=cuda_event_l2flush)')
     a = p.parse_args()
     if not set(a.seq_lens)<=set(LENGTHS):p.error('Unsupported context length')
     if min(a.splits+[a.repeats,a.trials])<1 or a.warmup<0:p.error('Invalid counts')
@@ -45,14 +47,14 @@ def main():
     from flashdecoding.api import Workspace
     from flashdecoding.build import KERNEL_VERSION, load_extension
     from flashdecoding.capture import tensor_hash
-    from flashdecoding.env_check import environment, command
+    from flashdecoding.env_check import environment, command, TARGET_GPU
     from flashdecoding.reference import attention_reference, error_metrics
     a = parse_args()
     dest = check_output(a.out, a.overwrite)
     env_path = check_output(dest.with_suffix('.env.json'), a.overwrite)
     env = environment(a.device)
-    if env.get('gpu_name') != 'Tesla T4':
-        raise RuntimeError('T4-first benchmark requires one Tesla T4')
+    if env.get('gpu_name') != TARGET_GPU:
+        raise RuntimeError(f'Benchmark requires one {TARGET_GPU}')
     torch.cuda.set_device(a.device)
     torch.backends.cuda.matmul.allow_tf32 = False
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -61,7 +63,8 @@ def main():
                model_revisions=[], tokenizer_revisions=[], manifest_hashes=[],
                stage_timing='separate repeats of stage1 and stage2; sum need not equal total',
                allocator='all workspaces preallocated per snapshot outside timing',
-               telemetry_sampling='before each trial, outside timed regions; shared by its split candidates')
+               telemetry_sampling='before each trial, outside timed regions; shared by its split candidates',
+               l2_flush=dict(enabled=True, **l2_flush_metadata()) if a.flush_l2 else dict(enabled=False))
     env['snapshot_index_sha256'] = sha256_file(a.snapshot_index)
     all_cases = read_jsonl(a.snapshot_index)
     env['model_revisions'] = sorted({r.get('model_revision','') for r in all_cases})
@@ -78,7 +81,7 @@ def main():
     base = {k:env.get(k, '') for k in ['git_commit','device_id','gpu_name','gpu_uuid','sm_count',
                                      'compute_capability','cuda_runtime','pytorch_version','extension_sha256']}
     base.update(run_id=run_id, timestamp=now, driver_version=driver, torch_compile=False,
-                compile_graph_breaks='', measurement_mode='cuda_event', input_source='longbench_qkv',
+                compile_graph_breaks='', measurement_mode=MEASUREMENT_MODES[a.flush_l2], input_source='longbench_qkv',
                 kernel_version=KERNEL_VERSION, backend='custom_cuda', backend_actual=KERNEL_VERSION,
                 dtype='fp16', warmup=a.warmup, repeats=a.repeats,
                 numerical_checks='disabled' if a.skip_numerical_checks else 'enabled',measurement_eligible=False)
@@ -171,9 +174,9 @@ def main():
                         row.update(metrics[n], scratch_bytes=ws.scratch_bytes)
                         try:
                             torch.cuda.reset_peak_memory_stats(a.device)
-                            row['total_latency_us'] = time_call(ws.run,a.repeats)
-                            row['stage1_latency_us'] = time_call(ws.stage1,a.repeats)
-                            row['stage2_latency_us'] = time_call(ws.stage2,a.repeats) if ws.n>1 else 0.0
+                            row['total_latency_us'] = time_call(ws.run,a.repeats,a.flush_l2)
+                            row['stage1_latency_us'] = time_call(ws.stage1,a.repeats,a.flush_l2)
+                            row['stage2_latency_us'] = time_call(ws.stage2,a.repeats,a.flush_l2) if ws.n>1 else 0.0
                             row['peak_allocated_bytes'] = torch.cuda.max_memory_allocated(a.device)
                             row['status'] = 'ok'
                             row['measurement_eligible'] = True
