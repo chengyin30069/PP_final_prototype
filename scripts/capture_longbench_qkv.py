@@ -14,7 +14,7 @@ def main():
     from huggingface_hub import HfApi
     from transformers import AutoModelForCausalLM
     from flashdecoding.capture import capture_prompt, resolve_layer
-    from flashdecoding.env_check import environment
+    from flashdecoding.env_check import environment, TARGET_GPU
     p = argparse.ArgumentParser()
     p.add_argument('--manifest', required=True)
     p.add_argument('--device', default='cuda:0')
@@ -31,8 +31,8 @@ def main():
     dest = check_output(a.out_index, a.overwrite)
     env_path = check_output(dest.with_suffix('.env.json'), a.overwrite)
     env = environment(a.device)
-    if env.get('gpu_name') != 'Tesla T4':
-        raise RuntimeError('MVP requires one Tesla T4')
+    if env.get('gpu_name') != TARGET_GPU:
+        raise RuntimeError(f'Capture requires one {TARGET_GPU}')
     rows = read_jsonl(a.manifest)
     if a.limit:
         rows = rows[:a.limit]

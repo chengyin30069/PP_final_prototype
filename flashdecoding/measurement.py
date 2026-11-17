@@ -5,12 +5,55 @@ FIELDS = '''run_id,timestamp,git_commit,device_id,gpu_name,gpu_uuid,sm_count,com
 FIELDS+=['numerical_checks','measurement_eligible']
 
 
-def time_call(fn, repeats):
+MEASUREMENT_MODES = {False: 'cuda_event', True: 'cuda_event_l2flush'}
+FLUSH_MIN_BYTES = 256 << 20
+_FLUSH_BUFFERS = {}
+
+
+def _flush_buffer():
+    """Per-device buffer several times the L2 size, allocated once outside timing."""
     import torch
-    start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
-    start.record()
-    for _ in range(repeats):
+    index = torch.cuda.current_device()
+    if index not in _FLUSH_BUFFERS:
+        l2 = getattr(torch.cuda.get_device_properties(index), 'L2_cache_size', 0) or 0
+        _FLUSH_BUFFERS[index] = torch.zeros(max(FLUSH_MIN_BYTES, 4*l2)//4, dtype=torch.float32, device=index)
+    return _FLUSH_BUFFERS[index]
+
+
+def l2_flush_metadata():
+    """Allocate the flush buffer now (so memory preflights see it) and describe it."""
+    import torch
+    buf = _flush_buffer()
+    return dict(l2_cache_bytes=getattr(torch.cuda.get_device_properties(buf.device), 'L2_cache_size', None),
+                flush_buffer_bytes=buf.numel()*buf.element_size(),
+                flush_method='read-only reduction over the buffer before every timed call; '
+                             'each call timed by its own CUDA event pair')
+
+
+def time_call(fn, repeats, flush_l2=False):
+    """Mean microseconds per call.
+
+    Default: back-to-back calls between one event pair, so inputs that fit in
+    L2 stay cached across repeats. With flush_l2, a read-only pass over a
+    buffer >= 4x L2 runs before each call (evicting inputs without leaving
+    dirty lines to write back) and only the call itself is timed.
+    """
+    import torch
+    if not flush_l2:
+        start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
+        start.record()
+        for _ in range(repeats):
+            fn()
+        end.record(); end.synchronize()
+        return start.elapsed_time(end)*1000/repeats
+    buf = _flush_buffer()
+    starts = [torch.cuda.Event(enable_timing=True) for _ in range(repeats)]
+    ends = [torch.cuda.Event(enable_timing=True) for _ in range(repeats)]
+    for start, end in zip(starts, ends):
+        buf.amax()
+        start.record()
         fn()
-    end.record(); end.synchronize()
-    return start.elapsed_time(end)*1000/repeats
+        end.record()
+    ends[-1].synchronize()
+    return sum(s.elapsed_time(e) for s, e in zip(starts, ends))*1000/repeats
 

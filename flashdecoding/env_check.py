@@ -7,6 +7,9 @@ from pathlib import Path
 from .build import ROOT, SOURCES, FLAGS, CUDA_FLAGS, KERNEL_VERSION
 from .io import sha256_file
 
+# Physical GPU the gates accept; T4 stays the default target.
+TARGET_GPU = os.environ.get('FLASHDECODING_GPU', 'Tesla T4')
+
 
 def command(args):
     try:
@@ -55,8 +58,8 @@ def main():
     print(json.dumps(env, indent=2))
     if not env['cuda_available']:
         raise SystemExit('CUDA unavailable; T4 gate has not passed')
-    if env['gpu_name'] != 'Tesla T4':
-        raise SystemExit('T4-first gate requires Tesla T4')
+    if env['gpu_name'] != TARGET_GPU:
+        raise SystemExit(f'GPU gate requires {TARGET_GPU} (set FLASHDECODING_GPU to change)')
     if env['nvcc'].get('returncode') != 0:
         raise SystemExit('nvcc unavailable')
     if args.build:
@@ -65,7 +68,7 @@ def main():
         k = torch.zeros(1, 2, 3, 128, device=args.device, dtype=torch.float16)
         assert torch.equal(flash_decode(q, k, k, 2), q)
         torch.cuda.synchronize()
-        print('T4 extension build/import/launch smoke passed')
+        print(f'{TARGET_GPU} extension build/import/launch smoke passed')
 
 if __name__ == '__main__':
     main()

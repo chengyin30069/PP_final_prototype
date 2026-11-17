@@ -9,8 +9,9 @@ from flashdecoding.io import token_hash, sha256_file
 pytestmark=pytest.mark.skipif(not torch.cuda.is_available(),reason='CUDA required')
 
 
+@pytest.mark.parametrize('flush_l2',[False,True])
 @pytest.mark.parametrize('kind',['split','backend'])
-def test_real_capture_speed_csv_and_overwrite_contract(tmp_path,monkeypatch,kind):
+def test_real_capture_speed_csv_and_overwrite_contract(tmp_path,monkeypatch,kind,flush_l2):
     from transformers import Qwen2Config,Qwen2ForCausalLM
     from flashdecoding.capture import capture_prompt
     from benchmarks import bench_kernel,bench_backends
@@ -32,6 +33,7 @@ def test_real_capture_speed_csv_and_overwrite_contract(tmp_path,monkeypatch,kind
           '--skip-numerical-checks','--out',str(output)]
     if kind=='split':args+=['--splits','1','4','16']
     else:args+=['--methods','custom_unsplit','custom_split','sdpa_efficient']
+    if flush_l2:args.append('--flush-l2')
     main=bench_kernel.main if kind=='split' else bench_backends.main
     monkeypatch.setattr(sys,'argv',args)
     main()
@@ -40,6 +42,20 @@ def test_real_capture_speed_csv_and_overwrite_contract(tmp_path,monkeypatch,kind
     assert rows.measurement_eligible.all() and not rows.valid.any()
     assert (rows.numerical_checks=='disabled').all() and (rows.total_latency_us>0).all()
     assert 'dataset_subset' not in rows
+    assert (rows.measurement_mode==('cuda_event_l2flush' if flush_l2 else 'cuda_event')).all()
+    flush=json.loads(output.with_suffix('.env.json').read_text())['l2_flush']
+    assert flush['enabled']==flush_l2
+    if flush_l2:assert flush['flush_buffer_bytes']>=max(256<<20,4*(flush['l2_cache_bytes'] or 0))
     original=output.read_bytes()
     with pytest.raises(FileExistsError):main()
     assert output.read_bytes()==original
+
+
+def test_time_call_flush_mode_times_each_call():
+    from flashdecoding.measurement import time_call
+    x=torch.ones(1<<20,device='cuda')
+    calls=[]
+    def fn():calls.append(1);x.mul_(1.0)
+    for flush_l2 in (False,True):
+        calls.clear()
+        assert time_call(fn,5,flush_l2)>0 and len(calls)==5

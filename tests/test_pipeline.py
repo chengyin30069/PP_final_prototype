@@ -9,12 +9,19 @@ from scripts import run_pipeline
 from flashdecoding.workload import MODELS, LENGTHS
 
 
+def fake_nvidia_smi(name):
+    return lambda *a,**kw:SimpleNamespace(returncode=0,stdout=f'GPU-test, {name}, driver',stderr='')
+
+
 @pytest.mark.parametrize('model',list(MODELS))
 @pytest.mark.parametrize('quality',[False,True])
-def test_model_pipeline_has_only_requested_stages_and_two_figure_directories(tmp_path,monkeypatch,model,quality):
+@pytest.mark.parametrize('flush_l2',[False,True])
+def test_model_pipeline_has_only_requested_stages_and_two_figure_directories(tmp_path,monkeypatch,model,quality,flush_l2):
     out=tmp_path/'run'
     commands=[]
-    monkeypatch.setattr(run_pipeline.subprocess,'run',lambda *a,**kw:SimpleNamespace(returncode=0,stdout='GPU-test, Tesla T4, driver',stderr=''))
+    # Pin the default target so the test passes whatever FLASHDECODING_GPU the shell exports.
+    monkeypatch.delenv('FLASHDECODING_GPU',raising=False)
+    monkeypatch.setattr(run_pipeline.subprocess,'run',fake_nvidia_smi('Tesla T4'))
 
     class Worker:
         def __init__(self,command,**kwargs):
@@ -66,6 +73,7 @@ def test_model_pipeline_has_only_requested_stages_and_two_figure_directories(tmp
     monkeypatch.setattr(run_pipeline.subprocess,'Popen',Worker)
     args=['run_pipeline.py','--model',model,'--profile','smoke','--outdir',str(out),'--skip-tests','--no-progress','--python-executable',sys.executable]
     if quality:args.append('--with-quality')
+    if flush_l2:args.append('--flush-l2')
     monkeypatch.setattr(sys,'argv',args)
     run_pipeline.main()
     receipt=json.loads((out/'run.json').read_text())
@@ -80,10 +88,35 @@ def test_model_pipeline_has_only_requested_stages_and_two_figure_directories(tmp
     assert ('prepare_quality' in stages)==quality
     capture=stages['capture']['command']
     assert ('--allow-position-extension' in capture)==(model=='qwen25')
+    # L2 flushing applies to the kernel micro-benchmarks only, never to end-to-end LLM timing.
+    assert ('--flush-l2' in stages['split']['command'])==flush_l2
+    assert ('--flush-l2' in stages['backends']['command'])==flush_l2
+    assert '--flush-l2' not in stages['llm']['command']
     commands.clear()
     monkeypatch.setattr(sys,'argv',args+['--resume'])
     run_pipeline.main()
     assert commands==[]
+
+
+@pytest.mark.parametrize('target,probed,accepted',[
+    (None,'Tesla T4',True),
+    (None,'NVIDIA GeForce RTX 5070 Ti',False),
+    ('NVIDIA GeForce RTX 5070 Ti','NVIDIA GeForce RTX 5070 Ti',True),
+    ('NVIDIA GeForce RTX 5070 Ti','Tesla T4',False)])
+def test_gpu_gate_follows_flashdecoding_gpu(tmp_path,monkeypatch,capsys,target,probed,accepted):
+    if target is None:monkeypatch.delenv('FLASHDECODING_GPU',raising=False)
+    else:monkeypatch.setenv('FLASHDECODING_GPU',target)
+    monkeypatch.setattr(run_pipeline.subprocess,'run',fake_nvidia_smi(probed))
+    class Worker:
+        def __init__(self,command,**kwargs):raise RuntimeError('stop after the GPU gate')
+    monkeypatch.setattr(run_pipeline.subprocess,'Popen',Worker)
+    out=tmp_path/'run'
+    monkeypatch.setattr(sys,'argv',['run_pipeline.py','--model','qwen25','--profile','smoke','--outdir',str(out),
+                                    '--skip-tests','--no-progress','--python-executable',sys.executable])
+    try:run_pipeline.main()
+    except (Exception,SystemExit):pass
+    assert ('Selected physical GPU must be' in capsys.readouterr().err)==(not accepted)
+    assert out.exists()==accepted
 
 
 def test_only_three_model_shell_entrypoints():
