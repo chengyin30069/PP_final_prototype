@@ -49,6 +49,21 @@ def test_different_question_ids_do_not_allow_repeating_the_same_context():
         select_documents(duplicated,{'a':Tokenizer()},2,42,minimum_tokens=50)
 
 
+def test_long_lengths_use_a_shared_prefix_of_the_short_context_articles():
+    tokenizer = Tokenizer()
+    model = next(iter(TOKENIZERS))
+    selected = [(dict(_id=str(i), context='x'*65537, question='why?', domain='test'),
+                 {'a': 65537}) for i in range(4)]
+    rows = build_rows(selected, tokenizer, model, TOKENIZERS[model],
+                      [8192, 16384, 32768, 65536], 42, 'asset', 'revision')
+    for length, count in [(8192, 4), (16384, 3), (32768, 3), (65536, 1)]:
+        group = [row for row in rows if row['target_seq_len'] == length]
+        assert [row['sample_id'] for row in group] == [str(i) for i in range(count)]
+        assert all(row['samples_requested'] == count for row in group)
+        for row in group:
+            validate_manifest_row(row)
+
+
 def test_32k_plus_128_requires_explicit_native_rope_extrapolation():
     c=SimpleNamespace(model_type='qwen2',max_position_embeddings=32768,rope_scaling=None)
     assert generation_position_policy(c,32641,128)['position_extension_tokens']==0

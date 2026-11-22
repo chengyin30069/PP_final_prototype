@@ -50,7 +50,7 @@ def resolve_layer(config, layer):
 
 
 @contextlib.contextmanager
-def capture_sdpa(attention, hkv):
+def capture_sdpa(attention, hkv, *, record_call=False):
     original = F.scaled_dot_product_attention
     state = dict(active=False, calls=0)
     def enter(module, args):
@@ -63,7 +63,7 @@ def capture_sdpa(attention, hkv):
             if args or kwargs.get('is_causal', False) or kwargs.get('dropout_p', 0):
                 raise ValueError('Unexpected decode SDPA semantics')
             mask = kwargs.get('attn_mask')
-            if mask is not None and not bool((mask == 0).all()):
+            if mask is not None and not bool((mask if mask.dtype == torch.bool else mask == 0).all()):
                 raise ValueError('Decode mask restricts tokens; unmasked kernel not equivalent')
             groups = q.shape[1] // hkv
             kg, vg = (k,v) if k.shape[1]==hkv else (k[:, ::groups],v[:, ::groups])
@@ -71,6 +71,8 @@ def capture_sdpa(attention, hkv):
                 raise ValueError('Unexpected GQA repeat layout')
             state.update(q=q.detach().contiguous().clone(), k=kg.detach().contiguous().clone(),
                          v=vg.detach().contiguous().clone(), sdpa_output=out.detach().clone())
+            if record_call:
+                state['replay'] = lambda call=original: call(q, k, v, *args, **kwargs)
             state['calls'] += 1
         return out
     pre = attention.register_forward_pre_hook(enter)

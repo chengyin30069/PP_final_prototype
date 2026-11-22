@@ -1,0 +1,167 @@
+"""Draw single-GPU and TP benchmark figures from existing CSVs, without CUDA."""
+import argparse
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+
+METHOD_STYLES = {
+    'hf_sdpa_default': ('HF default SDPA', '#202C42', '--', 'D'),
+    'eager_fp16': ('Eager FP16', '#9B5274', '--', 'v'),
+    'sdpa_math': ('SDPA math', '#6F5AA8', '--', '^'),
+    'sdpa_efficient': ('SDPA efficient', '#586478', '--', 'D'),
+    'sdpa_flash': ('SDPA Flash (PyTorch)', '#007785', '--', 'X'),
+}
+SPLIT_COLORS = ['#586478', '#8A4991', '#85632E', '#37937C', '#376BC2', '#D25428']
+SPLIT_MARKERS = ['v', 'P', 'x', 's', '^', 'o']
+TIMING_LABELS = {
+    'prefill_ms': 'Prefill latency (ms)',
+    'ttft_ms': 'Time to first token (ms)',
+    'e2e_ms': 'End-to-end latency (ms)',
+}
+
+def length_label(length):
+    return f'{length // 1024}K' if length >= 1024 and length % 1024 == 0 else str(length)
+
+
+def plot_metric(ax, data, lengths, metric, ylabel, log_base=None):
+    groups = data.groupby(['method', 'n_split'])
+    split_counts = sorted(n for _, n in groups.groups if n > 0)
+    for (method, n), rows in sorted(groups, key=lambda group: (group[0][1] == 0, group[0][1], group[0][0])):
+        if n:
+            i = split_counts.index(n)
+            label, color, line, marker = (f'Custom N={n}', SPLIT_COLORS[i % len(SPLIT_COLORS)],
+                                          '-', SPLIT_MARKERS[i % len(SPLIT_MARKERS)])
+        else:
+            label, color, line, marker = METHOD_STYLES[method]
+        values = rows.set_index('target_seq_len')[metric].reindex(lengths)
+        ax.plot(lengths, values, label=label, color=color, linestyle=line, marker=marker,
+                linewidth=1.7, markersize=4)
+    ax.set_xscale('log', base=2)
+    ax.set_xticks(lengths, labels=[length_label(n) for n in lengths])
+    ax.set_xlim(min(lengths) / 1.15, max(lengths) * 1.15)
+    if log_base:
+        ax.set_yscale('log', base=log_base)
+    ax.set_xlabel('Prompt tokens')
+    ax.set_ylabel(ylabel)
+    ax.grid(alpha=.22)
+    ax.spines[['top', 'right']].set_visible(False)
+
+
+def run_details(run_dir):
+    metadata = json.loads((run_dir / 'run.json').read_text())
+    return metadata, sorted(map(int, metadata['samples_by_length']))
+
+
+def save(fig, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=180, bbox_inches='tight')
+    plt.close(fig)
+    return path
+
+
+def save_comparison(data, lengths, title, metric, ylabel, path, log_base=None):
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.4), layout='constrained')
+    plot_metric(axes[0], data, lengths, metric, ylabel, log_base)
+    if 'speedup_vs_official' in data:
+        speedup_metric, baseline = 'speedup_vs_official', 'HF default SDPA'
+    else:
+        speedup_metric, baseline = 'speedup_vs_n1', 'custom N=1'
+    plot_metric(axes[1], data, lengths, speedup_metric, f'Paired speedup vs {baseline} (×)', log_base=2)
+    axes[1].axhline(1, color='#667085', linewidth=.9, linestyle=':', zorder=0)
+    axes[0].legend(fontsize=8, ncols=3)
+    fig.suptitle(title)
+    return save(fig, path)
+
+
+def plot_split_grid(backend, llm, lengths, title, path):
+    fig, axes = plt.subplots(2, 1, figsize=(10, 7), layout='constrained')
+    for ax, data, label in zip(axes, (backend, llm), ('Kernel latency speedup', 'LLM decode TPS speedup')):
+        grid = data[data.n_split.gt(0)].pivot(index='n_split', columns='target_seq_len',
+                                            values='speedup_vs_official').reindex(columns=lengths)
+        ratios = grid.to_numpy(dtype=float)
+        log_ratios = np.log2(ratios)
+        limit = max(1, np.nanmax(np.abs(log_ratios)))
+        chart = ax.imshow(log_ratios, aspect='auto', cmap='BrBG', vmin=-limit, vmax=limit)
+        for row, column in np.ndindex(ratios.shape):
+            ratio = ratios[row, column]
+            if np.isfinite(ratio):
+                color = 'white' if abs(log_ratios[row, column]) > limit * .68 else 'black'
+                ax.text(column, row, f'{ratio:.2f}×', ha='center', va='center', color=color, fontsize=8)
+        ax.set_xticks(range(len(lengths)), labels=[length_label(n) for n in lengths])
+        ax.set_yticks(range(len(grid.index)), labels=grid.index)
+        ax.set_ylabel('Split count N')
+        ax.set_title(label)
+        fig.colorbar(chart, ax=ax, label='log₂(speedup)', shrink=.86)
+    axes[-1].set_xlabel('Prompt tokens')
+    fig.suptitle(title + '  |  HF default SDPA baseline')
+    return save(fig, path)
+
+
+def plot_run(run_dir):
+    metadata, lengths = run_details(run_dir)
+    backend = pd.read_csv(run_dir / 'backends_summary.csv')
+    llm = pd.read_csv(run_dir / 'llm_summary.csv')
+    raw = pd.read_csv(run_dir / 'llm.csv')
+
+    cohort = list(metadata['samples_by_length'].values())
+    samples = str(cohort[0]) if min(cohort) == max(cohort) else f'{min(cohort)}–{max(cohort)}'
+    mode = 'Single GPU' if metadata['tp_size'] == 1 else f"TP={metadata['tp_size']}"
+    title = f"{metadata['model_id']}  |  {mode}  |  {samples} prompts per length"
+    figures = run_dir / 'figures'
+    paths = [
+        save_comparison(backend, lengths, title + '  |  Decode attention kernel',
+                        'latency_us_median', 'Backend latency (µs)',
+                        figures / 'backend' / 'latency_and_speedup.png', log_base=10),
+        save_comparison(llm, lengths, title + '  |  Batch-1 decode',
+                        'tokens_per_second_median', 'Decode throughput (tokens/s)',
+                        figures / 'llm' / 'throughput_and_speedup.png'),
+    ]
+    keys = ['target_seq_len', 'method', 'n_split']
+    per_article = raw.groupby([*keys, 'sample_id'], as_index=False)[list(TIMING_LABELS)].median()
+    timing = per_article.groupby(keys, as_index=False)[list(TIMING_LABELS)].median()
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4.3), layout='constrained')
+    for ax, (metric, ylabel) in zip(axes, TIMING_LABELS.items()):
+        plot_metric(ax, timing, lengths, metric, ylabel, log_base=10)
+    axes[0].legend(fontsize=8, ncols=2)
+    fig.suptitle(title + '  |  Batch-1 serving latency')
+    paths.append(save(fig, figures / 'llm' / 'latency.png'))
+    if metadata['tp_size'] == 1:
+        paths.append(plot_split_grid(backend, llm, lengths, title, figures / 'split_sweep.png'))
+    return paths
+
+
+def plot_overview(run_dirs, path):
+    fig, axes = plt.subplots(1, len(run_dirs), figsize=(5.5 * len(run_dirs), 4.6),
+                             layout='constrained', squeeze=False, sharey=True)
+    for ax, run_dir in zip(axes[0], run_dirs):
+        metadata, lengths = run_details(run_dir)
+        summary = pd.read_csv(run_dir / 'llm_summary.csv')
+        plot_metric(ax, summary, lengths, 'tokens_per_second_median', 'Decode throughput (tokens/s)')
+        mode = 'Single GPU' if metadata['tp_size'] == 1 else f"TP={metadata['tp_size']}"
+        ax.set_title(f"{metadata['model_id'].split('/')[-1]}  |  {mode}")
+    axes[0, 0].legend(fontsize=8, ncols=3)
+    fig.suptitle('Batch-1 decode throughput across models')
+    return save(fig, path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('run_dirs', nargs='+', type=Path, help='run folders containing the CSVs and run.json')
+    parser.add_argument('--overview', type=Path, help='optional output PNG comparing model throughput')
+    args = parser.parse_args()
+    for run_dir in args.run_dirs:
+        for path in plot_run(run_dir):
+            print(path)
+    if args.overview:
+        print(plot_overview(args.run_dirs, args.overview))
+
+
+if __name__ == '__main__':
+    main()

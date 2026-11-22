@@ -2,7 +2,15 @@
 set -euo pipefail
 TASK_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$TASK_ROOT"
-export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda-12.2}"
+if [[ -z "${CUDA_HOME:-}" ]]; then
+  if [[ -x /usr/local/cuda-12.1/bin/nvcc ]]; then
+    export CUDA_HOME=/usr/local/cuda-12.1
+  elif command -v nvcc >/dev/null 2>&1; then
+    export CUDA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v nvcc)")")")"
+  else
+    export CUDA_HOME=/usr/local/cuda
+  fi
+fi
 export PATH="$CUDA_HOME/bin:$HOME/.local/bin:$PATH"
 if [[ ! -x .venv-qwen35/bin/python ]]; then
   uv venv --python 3.11 .venv-qwen35

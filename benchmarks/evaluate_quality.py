@@ -100,7 +100,8 @@ def main():
         return payload['complete']
     if completed==total:
         save_summary();progress.finish('checkpoint already complete');return
-    if torch.cuda.get_device_name()!='Tesla T4':raise RuntimeError('Quality runner requires one Tesla T4')
+    from flashdecoding.env_check import environment, require_supported_gpu
+    require_supported_gpu(environment())
     torch.backends.cuda.matmul.allow_tf32=False
     torch._dynamo.reset();counters.clear();torch._dynamo.config.cache_size_limit=64
     model=load_model(data['model'],data['model_revision'])

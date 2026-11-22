@@ -1,3 +1,4 @@
+from importlib.metadata import version
 import pytest
 import torch
 from flashdecoding import flash_decode
@@ -26,6 +27,8 @@ def test_fake_and_dispatcher_compile_execute_original_kernel():
     assert tracker.report()['compile_custom_op_nodes']>=1
 
 
+@pytest.mark.skipif(int(version('transformers').split('.')[0]) >= 5,
+                    reason='Qwen2 cache integration requires the pinned transformers 4 environment; Qwen3.5 is tested separately')
 def test_qwen_all_four_decode_paths_match_official_reference():
     from transformers import Qwen2Config,Qwen2ForCausalLM
     from torch.nn.attention import sdpa_kernel,SDPBackend

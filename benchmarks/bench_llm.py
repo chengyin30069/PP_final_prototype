@@ -39,7 +39,7 @@ def main():
     p.add_argument('--trials',type=int,default=5)
     p.add_argument('--model-nrmse-tol',type=float,default=.005)
     p.add_argument('--model-cosine-min',type=float,default=.9999)
-    p.add_argument('--n-split',type=int,default=16)
+    p.add_argument('--n-split',type=int,default=64)
     p.add_argument('--seed',type=int,default=42)
     p.add_argument('--out',required=True)
     p.add_argument('--overwrite',action='store_true')

@@ -22,7 +22,7 @@ def parse_args():
     p.add_argument('--overwrite', action='store_true')
     p.add_argument('--skip-numerical-checks', action='store_true')
     p.add_argument('--seq-lens', type=int, nargs='+', default=LENGTHS)
-    p.add_argument('--splits', type=int, nargs='+', default=[1,2,4,8,16,32,64,128])
+    p.add_argument('--splits', type=int, nargs='+', default=[1,2,4,8,16,32,64])
     p.add_argument('--warmup', type=int, default=50)
     p.add_argument('--repeats', type=int, default=200)
     p.add_argument('--trials', type=int, default=5)
@@ -45,14 +45,13 @@ def main():
     from flashdecoding.api import Workspace
     from flashdecoding.build import KERNEL_VERSION, load_extension
     from flashdecoding.capture import tensor_hash
-    from flashdecoding.env_check import environment, command
+    from flashdecoding.env_check import environment, command, require_supported_gpu
     from flashdecoding.reference import attention_reference, error_metrics
     a = parse_args()
     dest = check_output(a.out, a.overwrite)
     env_path = check_output(dest.with_suffix('.env.json'), a.overwrite)
     env = environment(a.device)
-    if env.get('gpu_name') != 'Tesla T4':
-        raise RuntimeError('T4-first benchmark requires one Tesla T4')
+    require_supported_gpu(env)
     torch.cuda.set_device(a.device)
     torch.backends.cuda.matmul.allow_tf32 = False
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()

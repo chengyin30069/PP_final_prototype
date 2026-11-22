@@ -6,3 +6,12 @@ MODELS = {
 }
 TOKENIZERS = dict(MODELS.values())
 LENGTHS = [128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536]
+
+
+def samples_for_length(length, samples, long_samples=3, samples_64k=1):
+    """Use a prefix of the same article cohort at the longest contexts."""
+    if length >= 65536:
+        return min(samples, samples_64k)
+    if length >= 16384:
+        return min(samples, long_samples)
+    return samples

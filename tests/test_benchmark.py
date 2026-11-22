@@ -1,4 +1,5 @@
 """Exercise the retained speed CLIs with QKV captured from a tiny local model."""
+from importlib.metadata import version
 import json
 import sys
 import pandas as pd
@@ -10,6 +11,8 @@ pytestmark=pytest.mark.skipif(not torch.cuda.is_available(),reason='CUDA require
 
 
 @pytest.mark.parametrize('kind',['split','backend'])
+@pytest.mark.skipif(int(version('transformers').split('.')[0]) >= 5,
+                    reason='Qwen2 cache integration requires the pinned transformers 4 environment; Qwen3.5 is tested separately')
 def test_real_capture_speed_csv_and_overwrite_contract(tmp_path,monkeypatch,kind):
     from transformers import Qwen2Config,Qwen2ForCausalLM
     from flashdecoding.capture import capture_prompt

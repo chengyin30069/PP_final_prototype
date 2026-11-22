@@ -9,9 +9,22 @@ FLAGS = ['-O3', '-std=c++17']
 CUDA_FLAGS = FLAGS + ['-lineinfo']
 KERNEL_VERSION = 't4-tile32-runtime-d-v3'
 
+def cuda_arch_list(device=None):
+    """Use an explicit build target, otherwise the selected CUDA device."""
+    if os.environ.get('TORCH_CUDA_ARCH_LIST'):
+        return os.environ['TORCH_CUDA_ARCH_LIST']
+    import torch
+    if not torch.cuda.is_available():
+        return None
+    major, minor = torch.cuda.get_device_capability(device)
+    return f'{major}.{minor}'
+
+
 @functools.lru_cache(maxsize=1)
 def load_extension():
-    os.environ.setdefault('TORCH_CUDA_ARCH_LIST', '7.5')
+    arch = cuda_arch_list()
+    if arch is not None:
+        os.environ.setdefault('TORCH_CUDA_ARCH_LIST', arch)
     os.environ.setdefault('MAX_JOBS', '2')
     from torch.utils.cpp_extension import load
     return load(name='flashdecoding_cuda_v1', sources=[str(p) for p in SOURCES],

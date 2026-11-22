@@ -1,3 +1,4 @@
+from importlib.metadata import version
 import pytest
 import torch
 import torch.nn.functional as F
@@ -17,6 +18,8 @@ def test_capture_restores_sdpa_after_exception():
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(),reason='CUDA required')
+@pytest.mark.skipif(int(version('transformers').split('.')[0]) >= 5,
+                    reason='Qwen2 cache integration requires the pinned transformers 4 environment; Qwen3.5 is tested separately')
 def test_real_qwen_call_boundary_on_tiny_local_model(monkeypatch):
     from transformers import Qwen2Config, Qwen2ForCausalLM
     config = Qwen2Config(vocab_size=100,hidden_size=256,intermediate_size=512,

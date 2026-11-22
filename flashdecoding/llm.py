@@ -41,7 +41,7 @@ def layer_step(hidden,cos,sin,k,v,layer,backend,n_split):
     else:
         out=F.scaled_dot_product_attention(q,repeat_kv(k,attn.num_key_value_groups),
                                           repeat_kv(v,attn.num_key_value_groups),dropout_p=0.0,is_causal=False)
-    out=out.transpose(1,2).contiguous().reshape(batch,length,attn.hidden_size)
+    out=out.transpose(1,2).contiguous().reshape(batch,length,-1)
     hidden=residual+attn.o_proj(out)
     hidden=hidden+layer.mlp(layer.post_attention_layernorm(hidden))
     return hidden,k,v

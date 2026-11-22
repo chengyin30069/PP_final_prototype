@@ -4,7 +4,7 @@ import os
 import platform
 import subprocess
 from pathlib import Path
-from .build import ROOT, SOURCES, FLAGS, CUDA_FLAGS, KERNEL_VERSION
+from .build import ROOT, SOURCES, FLAGS, CUDA_FLAGS, KERNEL_VERSION, cuda_arch_list
 from .io import sha256_file
 
 
@@ -30,7 +30,7 @@ def environment(device='cuda:0'):
                jit_cache_base=os.environ.get('TORCH_EXTENSIONS_DIR', get_default_build_root()),
                extension_name='flashdecoding_cuda_v1',
                compiler_overrides={key:os.environ.get(key) for key in ['CC','CXX','CUDA_HOME','MAX_JOBS']},
-               arch=os.environ.get('TORCH_CUDA_ARCH_LIST', '7.5'),
+               arch=cuda_arch_list(device),
                kernel_version=KERNEL_VERSION,
                extension_sha256=hashlib.sha256(b''.join(p.read_bytes() for p in SOURCES + [ROOT/'csrc/kernels.cuh'])).hexdigest(),
                file_hashes={str(p.relative_to(ROOT)): sha256_file(p) for p in
@@ -44,6 +44,14 @@ def environment(device='cuda:0'):
     return env
 
 
+def require_supported_gpu(env):
+    if not env.get('cuda_available'):
+        raise RuntimeError('CUDA unavailable; a CUDA GPU is required')
+    capability = tuple(map(int, env['compute_capability'].split('.')))
+    if capability < (7, 5):
+        raise RuntimeError('Requires compute capability >= 7.5')
+
+
 def main():
     import argparse
     import torch
@@ -53,10 +61,8 @@ def main():
     args = parser.parse_args()
     env = environment(args.device)
     print(json.dumps(env, indent=2))
-    if not env['cuda_available']:
-        raise SystemExit('CUDA unavailable; T4 gate has not passed')
-    if env['gpu_name'] != 'Tesla T4':
-        raise SystemExit('T4-first gate requires Tesla T4')
+    require_supported_gpu(env)
+    torch.cuda.set_device(args.device)
     if env['nvcc'].get('returncode') != 0:
         raise SystemExit('nvcc unavailable')
     if args.build:
@@ -65,7 +71,7 @@ def main():
         k = torch.zeros(1, 2, 3, 128, device=args.device, dtype=torch.float16)
         assert torch.equal(flash_decode(q, k, k, 2), q)
         torch.cuda.synchronize()
-        print('T4 extension build/import/launch smoke passed')
+        print('CUDA extension build/import/launch smoke passed')
 
 if __name__ == '__main__':
     main()

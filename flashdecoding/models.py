@@ -2,14 +2,15 @@
 import torch
 
 
-def load_model(model_id,revision,device='cuda'):
+def load_model(model_id,revision,device='cuda',*,force_qwen35_repeated_kv=True):
     from .workload import TOKENIZERS
     if model_id not in TOKENIZERS or revision != TOKENIZERS[model_id]:
         raise ValueError('Use one of the three supported models at its pinned revision')
     from transformers import AutoConfig,AutoModelForCausalLM
     config=AutoConfig.from_pretrained(model_id,revision=revision)
     if config.model_type=='qwen3_5':
-        configure_qwen35_sdpa()
+        if force_qwen35_repeated_kv:
+            configure_qwen35_sdpa()
         from transformers import Qwen3_5ForCausalLM
         model,info=Qwen3_5ForCausalLM.from_pretrained(model_id,revision=revision,config=config.text_config,
             key_mapping={r'^model\.language_model\.':'model.'},dtype=torch.float16,attn_implementation='sdpa',output_loading_info=True)
@@ -21,9 +22,10 @@ def load_model(model_id,revision,device='cuda'):
     return model.eval().to(device)
 
 
-def new_cache(model):
+def new_cache(model,*,force_qwen35_repeated_kv=True):
     if model.config.model_type=='qwen3_5_text':
-        configure_qwen35_sdpa()
+        if force_qwen35_repeated_kv:
+            configure_qwen35_sdpa()
         from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5DynamicCache
         return Qwen3_5DynamicCache(model.config)
     from transformers.cache_utils import DynamicCache

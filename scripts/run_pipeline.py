@@ -13,7 +13,7 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from flashdecoding.workload import MODELS, LENGTHS
+from flashdecoding.workload import MODELS, LENGTHS, samples_for_length
 from scripts.prepare_longbench import DATASET_REVISION
 # Load the stdlib-only display without importing torch in the orchestration process.
 import importlib.util
@@ -56,10 +56,12 @@ def main():
     p.add_argument('--resume',action='store_true')
     p.add_argument('--seq-lens',nargs='+',type=int)
     p.add_argument('--samples',type=int)
+    p.add_argument('--long-samples',type=int,default=3,help='article cap for 16K and 32K')
+    p.add_argument('--samples-64k',type=int,default=1,help='article cap for 64K')
     p.add_argument('--generated-tokens',type=int)
     p.add_argument('--trials',type=int)
-    p.add_argument('--n-split',type=int,default=16)
-    p.add_argument('--splits',nargs='+',type=int,default=[1,2,4,8,16,32,64,128])
+    p.add_argument('--n-split',type=int,default=64)
+    p.add_argument('--splits',nargs='+',type=int,default=[1,2,4,8,16,32,64])
     p.add_argument('--stage-timeout-seconds',type=int,default=0)
     p.add_argument('--model',choices=MODELS,required=True)
     p.add_argument('--with-quality',action='store_true',help='run PPL and MMLU after speed measurements')
@@ -88,11 +90,13 @@ def main():
         if getattr(a,arg) is not None:cfg[key]=getattr(a,arg)
     cfg['lengths']=sorted(set(cfg['lengths']))
     if not set(cfg['lengths'])<=set(LENGTHS):p.error('Use context lengths from the 128..65536 power-of-two matrix')
-    if min(cfg['samples'],cfg['steps'],cfg['trials'],a.n_split)<1:p.error('Invalid counts')
+    if min(cfg['samples'],cfg['steps'],cfg['trials'],a.n_split,a.long_samples,a.samples_64k)<1:p.error('Invalid counts')
+    cfg['samples_by_length']={s:samples_for_length(s,cfg['samples'],a.long_samples,a.samples_64k) for s in cfg['lengths']}
+    case_count=sum(cfg['samples_by_length'].values())
     a.splits=sorted(set(a.splits))
     if min(a.splits)<1 or 1 not in a.splits:p.error('--splits must be positive and include 1')
     probe=subprocess.run(['nvidia-smi','-i',a.gpu,'--query-gpu=uuid,name,driver_version','--format=csv,noheader'],capture_output=True,text=True)
-    if probe.returncode or 'Tesla T4' not in probe.stdout:p.error('Selected physical GPU must be an accessible Tesla T4: '+probe.stderr)
+    if probe.returncode or not probe.stdout.strip():p.error('Selected physical GPU must be an accessible CUDA GPU: '+probe.stderr)
     out=Path(a.outdir) if a.outdir else ROOT/'results/runs'/(a.model_key+'_'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ'))
     out=out.resolve()
     if out.exists() and not a.resume:p.error(f'{out} exists; use --resume or a new directory')
@@ -109,7 +113,7 @@ def main():
     report_path=out/'run.json'
     report=json.loads(report_path.read_text()) if a.resume else dict(config=config,fingerprint=fingerprint,stages={},pipeline_completed=False)
     if report['fingerprint']!=fingerprint:p.error('Configuration/source changed; use a new run directory')
-    env=dict(os.environ,CUDA_VISIBLE_DEVICES=a.gpu,TORCH_CUDA_ARCH_LIST='7.5',TOKENIZERS_PARALLELISM='false')
+    env=dict(os.environ,CUDA_VISIBLE_DEVICES=a.gpu,TOKENIZERS_PARALLELISM='false')
     env['PATH']=str(Path(a.python_executable).parent if a.python_executable else Path(uv).parent)+os.pathsep+env.get('PATH','')
     def save():report_path.write_text(json.dumps(report,indent=2)+'\n')
     save()
@@ -174,10 +178,10 @@ def main():
                 outcome=status_module.inspect_rows(outputs[0])
                 if name=='capture':
                     required_rows=[json.loads(line) for line in outputs[0].read_text().splitlines() if line.strip()]
-                    expected=len(cfg['lengths'])*cfg['samples']
+                    expected=case_count
                 else:
                     with outputs[0].open() as source:required_rows=list(csv.DictReader(source))
-                    expected=4 if name=='long_context_preflight' else len(cfg['lengths'])*cfg['samples']*(4 if name=='llm' else len(a.splits) if name=='split' else 6)*cfg['trials']
+                    expected=4 if name=='long_context_preflight' else case_count*(4 if name=='llm' else len(a.splits) if name=='split' else 6)*cfg['trials']
                 def usable(row):
                     return row.get('status')=='ok' or (name=='backends' and row.get('status')=='unavailable' and row.get('algorithm')=='flashattention2')
                 coverage_ok=len(required_rows)==expected and all(usable(row) for row in required_rows)
@@ -197,7 +201,8 @@ def main():
             run('tests',['-m','pytest','-q','tests/','--junitxml='+str(out/'raw/tests.xml'),'-o','junit_family=legacy'],[out/'raw/tests.xml'],True)
         manifest=out/'manifests/longbench.jsonl';index=out/'manifests/qkv.jsonl'
         prepare=['scripts/prepare_longbench.py','--model',a.model,'--tokenizer-revision',a.model_revision,
-                 '--samples',str(cfg['samples']),'--seq-lens',*map(str,cfg['lengths']),'--out',str(manifest)]
+                 '--samples',str(cfg['samples']),'--long-samples',str(a.long_samples),'--samples-64k',str(a.samples_64k),
+                 '--seq-lens',*map(str,cfg['lengths']),'--out',str(manifest)]
         run('prepare',prepare,[manifest,manifest.with_suffix('.selection.json')],True)
         # Check the longest context before spending time on the full matrix.
         preflight=out/'raw/long_context_preflight.csv'
@@ -238,7 +243,7 @@ def main():
                 '--mmlu-shots',str(quality['mmlu_shots']),'--n-split',str(a.n_split),
                 '--outdir',str(out/'quality'/task)],[out/'quality'/task])
         # Record status coverage independently of subprocess exit codes, including
-        # expected T4 FA2 N/A, generation position limits, sample shortages and OOM.
+        # optional FA2 N/A, generation position limits, sample shortages and OOM.
         import csv
         report['metric_coverage']={}
         report['non_ok_cases']=[]

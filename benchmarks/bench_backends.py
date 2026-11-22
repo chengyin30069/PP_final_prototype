@@ -19,7 +19,7 @@ def main():
     p.add_argument('--snapshot-index',required=True)
     p.add_argument('--device',default='cuda:0')
     p.add_argument('--methods',nargs='+',choices=METHODS,default=METHODS)
-    p.add_argument('--n-split',type=int,default=16)
+    p.add_argument('--n-split',type=int,default=64)
     p.add_argument('--seq-lens',nargs='+',type=int)
     p.add_argument('--warmup',type=int,default=50)
     p.add_argument('--repeats',type=int,default=200)
