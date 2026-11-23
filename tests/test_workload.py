@@ -12,6 +12,16 @@ class Tokenizer:
         return [ord(c) for c in text][::self.divisor]
 
 
+def test_batch_four_fills_from_the_same_three_articles_evenly():
+    from benchmarks.bench_tensor_parallel import batch_workload
+    cases = [dict(target_seq_len=128, sample_id=s) for s in 'ABC']
+    batches = list(batch_workload(cases, [1, 4]))
+    assert [[row['sample_id'] for row in batch] for batch in batches] == [
+        ['A'], ['B'], ['C'],
+        list('ABCA'), list('BCAB'), list('CABC'),
+    ]
+
+
 def records():
     return [dict(_id=str(i),context='x'*(i+1)*20,question='why?',domain='test') for i in range(8)]
 

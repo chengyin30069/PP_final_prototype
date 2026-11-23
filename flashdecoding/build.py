@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [ROOT / 'csrc' / f for f in ('bindings.cpp', 'attention_unsplit.cu', 'attention_split.cu', 'attention_merge.cu')]
 FLAGS = ['-O3', '-std=c++17']
 CUDA_FLAGS = FLAGS + ['-lineinfo']
-KERNEL_VERSION = 't4-tile32-runtime-d-v3'
+KERNEL_VERSION = 'tile32-d256-specialized-v4'
+EXTENSION_NAME = 'flashdecoding_cuda_v2'
 
 def cuda_arch_list(device=None):
     """Use an explicit build target, otherwise the selected CUDA device."""
@@ -27,7 +28,7 @@ def load_extension():
         os.environ.setdefault('TORCH_CUDA_ARCH_LIST', arch)
     os.environ.setdefault('MAX_JOBS', '2')
     from torch.utils.cpp_extension import load
-    return load(name='flashdecoding_cuda_v1', sources=[str(p) for p in SOURCES],
+    return load(name=EXTENSION_NAME, sources=[str(p) for p in SOURCES],
                 extra_cflags=FLAGS, extra_cuda_cflags=CUDA_FLAGS,
                 verbose=os.environ.get('FLASHDECODING_BUILD_VERBOSE') == '1')
 

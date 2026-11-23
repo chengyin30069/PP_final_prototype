@@ -114,13 +114,27 @@ def plot_run(run_dir):
     samples = str(cohort[0]) if min(cohort) == max(cohort) else f'{min(cohort)}–{max(cohort)}'
     mode = 'Single GPU' if metadata['tp_size'] == 1 else f"TP={metadata['tp_size']}"
     title = f"{metadata['model_id']}  |  {mode}  |  {samples} prompts per length"
-    figures = run_dir / 'figures'
+    frames = [frame if 'batch_size' in frame else frame.assign(batch_size=1)
+              for frame in (backend, llm, raw)]
+    batches = sorted(frames[1]['batch_size'].unique())
+    paths = []
+    for batch in batches:
+        out = run_dir / 'figures'
+        if len(batches) > 1 or batch != 1:
+            out /= f'batch_{batch}'
+        subset = [frame[frame.batch_size.eq(batch)] for frame in frames]
+        paths.extend(plot_batch(*subset, lengths, title, out, metadata['tp_size'], batch))
+    return paths
+
+
+def plot_batch(backend, llm, raw, lengths, title, figures, tp_size, batch):
+    title += f'  |  B={batch}'
     paths = [
         save_comparison(backend, lengths, title + '  |  Decode attention kernel',
                         'latency_us_median', 'Backend latency (µs)',
                         figures / 'backend' / 'latency_and_speedup.png', log_base=10),
-        save_comparison(llm, lengths, title + '  |  Batch-1 decode',
-                        'tokens_per_second_median', 'Decode throughput (tokens/s)',
+        save_comparison(llm, lengths, title + '  |  Decode',
+                        'tokens_per_second_median', 'Aggregate decode throughput (tokens/s)',
                         figures / 'llm' / 'throughput_and_speedup.png'),
     ]
     keys = ['target_seq_len', 'method', 'n_split']
@@ -130,24 +144,37 @@ def plot_run(run_dir):
     for ax, (metric, ylabel) in zip(axes, TIMING_LABELS.items()):
         plot_metric(ax, timing, lengths, metric, ylabel, log_base=10)
     axes[0].legend(fontsize=8, ncols=2)
-    fig.suptitle(title + '  |  Batch-1 serving latency')
+    fig.suptitle(title + '  |  Serving latency')
     paths.append(save(fig, figures / 'llm' / 'latency.png'))
-    if metadata['tp_size'] == 1:
+    if tp_size == 1:
         paths.append(plot_split_grid(backend, llm, lengths, title, figures / 'split_sweep.png'))
     return paths
 
 
 def plot_overview(run_dirs, path):
-    fig, axes = plt.subplots(1, len(run_dirs), figsize=(5.5 * len(run_dirs), 4.6),
-                             layout='constrained', squeeze=False, sharey=True)
-    for ax, run_dir in zip(axes[0], run_dirs):
+    runs = []
+    for run_dir in run_dirs:
         metadata, lengths = run_details(run_dir)
         summary = pd.read_csv(run_dir / 'llm_summary.csv')
-        plot_metric(ax, summary, lengths, 'tokens_per_second_median', 'Decode throughput (tokens/s)')
-        mode = 'Single GPU' if metadata['tp_size'] == 1 else f"TP={metadata['tp_size']}"
-        ax.set_title(f"{metadata['model_id'].split('/')[-1]}  |  {mode}")
-    axes[0, 0].legend(fontsize=8, ncols=3)
-    fig.suptitle('Batch-1 decode throughput across models')
+        if 'batch_size' not in summary:
+            summary = summary.assign(batch_size=1)
+        runs.append((metadata, lengths, summary))
+    batches = sorted({b for _, _, summary in runs for b in summary.batch_size})
+    fig, axes = plt.subplots(len(batches), len(runs), figsize=(5.5 * len(runs), 4.1 * len(batches)),
+                             layout='constrained', squeeze=False, sharey='row')
+    for row, batch in zip(axes, batches):
+        for ax, (metadata, lengths, summary) in zip(row, runs):
+            data = summary[summary.batch_size.eq(batch)]
+            if data.empty:
+                ax.set_visible(False)
+                continue
+            plot_metric(ax, data, lengths, 'tokens_per_second_median', 'Aggregate decode TPS')
+            mode = 'Single GPU' if metadata['tp_size'] == 1 else f"TP={metadata['tp_size']}"
+            ax.set_title(f"{metadata['model_id'].split('/')[-1]}  |  {mode}  |  B={batch}")
+        first = next((ax for ax in row if ax.get_visible()), None)
+        if first is not None:
+            first.legend(fontsize=8, ncols=3)
+    fig.suptitle('Decode throughput across models and batch sizes')
     return save(fig, path)
 
 

@@ -67,3 +67,25 @@ def test_hybrid_compiled_empty_to_recurrent_cache_executes_custom_op():
     report=runner.tracker.report()
     assert report['compile_graph_breaks']==0 and report['compile_custom_op_nodes']>0
     assert cache.get_seq_length()==3
+
+
+@torch.inference_mode()
+def test_microbatched_prefill_preserves_four_independent_requests():
+    from benchmarks.bench_tensor_parallel import prefill_cache
+
+    torch.manual_seed(12)
+    m = model()
+    ids = torch.randint(0, m.config.vocab_size, (4, 32), device='cuda')
+    native = prefill_cache(m, ids[:, :-1])
+    split = prefill_cache(m, ids[:, :-1], prefill_batch_size=2)
+    for field in ('key_cache', 'value_cache', 'conv_states', 'recurrent_states'):
+        for actual, expected in zip(getattr(split, field), getattr(native, field)):
+            if expected is None:
+                assert actual is None
+            else:
+                assert actual.shape[0] == 4
+                torch.testing.assert_close(actual, expected, atol=.002, rtol=.002)
+    expected = m(input_ids=ids[:, -1:], past_key_values=native, use_cache=True).logits
+    hidden, actual = DecodeRunner(m, custom=True, n_split=7).step(
+        ids[:, -1:], split, torch.full((4, 1), 31, device='cuda'))
+    torch.testing.assert_close(actual, expected, atol=.02, rtol=.02)

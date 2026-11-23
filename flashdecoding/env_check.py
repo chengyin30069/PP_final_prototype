@@ -4,7 +4,7 @@ import os
 import platform
 import subprocess
 from pathlib import Path
-from .build import ROOT, SOURCES, FLAGS, CUDA_FLAGS, KERNEL_VERSION, cuda_arch_list
+from .build import ROOT, SOURCES, FLAGS, CUDA_FLAGS, KERNEL_VERSION, EXTENSION_NAME, cuda_arch_list
 from .io import sha256_file
 
 
@@ -28,7 +28,7 @@ def environment(device='cuda:0'):
                git_dirty=bool(command(['git', 'status', '--porcelain']).get('stdout')),
                flags=FLAGS, cuda_flags=CUDA_FLAGS,
                jit_cache_base=os.environ.get('TORCH_EXTENSIONS_DIR', get_default_build_root()),
-               extension_name='flashdecoding_cuda_v1',
+               extension_name=EXTENSION_NAME,
                compiler_overrides={key:os.environ.get(key) for key in ['CC','CXX','CUDA_HOME','MAX_JOBS']},
                arch=cuda_arch_list(device),
                kernel_version=KERNEL_VERSION,

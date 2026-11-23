@@ -31,14 +31,16 @@ void check_scratch(torch::Tensor q, torch::Tensor m, torch::Tensor l, torch::Ten
     TORCH_CHECK(p.sizes()==c10::IntArrayRef(shape), "Invalid p shape");
     for (auto x:{m,l,p}) TORCH_CHECK(x.device()==q.device() && x.scalar_type()==torch::kFloat32 && x.is_contiguous(), "Invalid scratch dtype/device/layout");
 }
+template<bool Legacy = false>
 void unsplit_out(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor out) {
     validate(q,k,v); check_out(q,out);
     TORCH_CHECK(!out.is_alias_of(k) && !out.is_alias_of(v), "Output must not alias input");
-    c10::cuda::CUDAGuard guard(q.device()); launch_unsplit(q,k,v,out);
+    c10::cuda::CUDAGuard guard(q.device()); launch_unsplit(q,k,v,out,Legacy);
 }
+template<bool Legacy = false>
 void split_out(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n) {
     validate(q,k,v); TORCH_CHECK(n<=k.size(2), "Empty splits forbidden"); check_scratch(q,m,l,p,n);
-    c10::cuda::CUDAGuard guard(q.device()); launch_split(q,k,v,m,l,p,n);
+    c10::cuda::CUDAGuard guard(q.device()); launch_split(q,k,v,m,l,p,n,Legacy);
 }
 void merge_out(torch::Tensor m, torch::Tensor l, torch::Tensor p, torch::Tensor out) {
     TORCH_CHECK(out.is_cuda() && out.dim()==4 && out.size(2)==1 && out.size(3)>0 && out.size(3)<=std::numeric_limits<int>::max() && out.scalar_type()==torch::kFloat16 && out.is_contiguous(), "Invalid merge output");
@@ -46,5 +48,10 @@ void merge_out(torch::Tensor m, torch::Tensor l, torch::Tensor p, torch::Tensor 
     c10::cuda::CUDAGuard guard(out.device()); launch_merge(m,l,p,out);
 }
 PYBIND11_MODULE(TORCH_EXTENSION_NAME,m) {
-    m.def("unsplit_out",&unsplit_out); m.def("split_out",&split_out); m.def("merge_out",&merge_out);
+    m.def("unsplit_out", &unsplit_out<>);
+    m.def("split_out", &split_out<>);
+    m.def("merge_out", &merge_out);
+    // Private hooks for paired benchmarking of D=256 in the same process.
+    m.def("_legacy_unsplit_out", &unsplit_out<true>);
+    m.def("_legacy_split_out", &split_out<true>);
 }

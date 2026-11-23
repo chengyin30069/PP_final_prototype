@@ -108,7 +108,7 @@ for model in qwen25 qwen35 llama32; do
   fi
 
   if [[ "$single_gpu" == true ]]; then
-    launch=("$python" benchmarks/bench_tensor_parallel.py --single-gpu)
+    launch=("$python" benchmarks/bench_tensor_parallel.py --single-gpu --batch-sizes 1 4)
   else
     launch=("$python" -m torch.distributed.run --standalone --nproc-per-node=2 benchmarks/bench_tensor_parallel.py)
   fi

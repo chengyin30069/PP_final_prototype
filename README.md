@@ -89,9 +89,9 @@ bash scripts/run_qwen25_1p5b.sh --splits 1 4 16 64 --outdir results/runs/qwen25_
 .venv/bin/python scripts/plot_method_interaction.py --input results/runs/qwen25/summary/llm.csv --outdir results/runs/qwen25/figures/llm --overwrite
 ```
 
-## 單卡 N × prompt length 掃描
+## 單卡 N × prompt length × batch size 掃描
 
-用下列腳本在一張卡上依序跑 Qwen2.5、Qwen3.5、Llama。128 到 64K 的十個長度各跑 3 篇，backend 和 batch-1 LLM 都掃 N=2、4、8、16、32、64。
+用下列腳本在一張卡上依序跑 Qwen2.5、Qwen3.5、Llama。128 到 64K 的十個長度各跑 3 篇，backend 和 LLM 都掃 N=2、4、8、16、32、64，以及 B=1 和 B=4。
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 bash scripts/run_single_gpu_sweep.sh \
@@ -100,7 +100,17 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/run_single_gpu_sweep.sh \
 
 可以重用雙卡的 manifest，這個指令會載入完整模型做單卡 benchmark。`--manifest-dir` 省略時會產生新 manifest。Baseline 是 Hugging Face 原始 SDPA 呼叫，由 PyTorch 預設規則選 kernel。其他比較包含 eager FP16、強制 SDPA math／efficient，以及 Ampere 以上 GPU 的 PyTorch SDPA Flash。Backend 測實際 post-RoPE QKV，LLM 比較使用相同 prompt、prefill 和固定的 teacher-forced token 序列。PPL／MMLU 預設不執行。
 
-結果放在新的 `results/runs/single_gpu_sweep_*`。各模型的 `backends_summary.csv`、`llm_summary.csv`、延遲圖、TPS 趨勢與相對預設 SDPA 的加速比會自動產生。`figures/split_sweep.png` 用熱圖顯示 N 與長度的交叉結果，根目錄的 `figures/llm_tps_overview.png` 彙整三個模型。可加 `--smoke` 使用小模型與本地生成的 tokens 跑短測。
+每個長度的三篇文章記為 A、B、C。B=1 個別量測，B=4 用 ABCA、BCAB、CABC 三個 batch，讓三篇各出現四次。CSV 保存實際組合、batch size、總 decode TPS 與每條序列 TPS。若原生 B=4 prefill 超過顯存，同一長度的各方法使用相同的 2+2 或 1+1+1+1 prefill，把 cache 合併後以 B=4 decode。E2E 的計時含分批 prefill 和合併，CSV 用 `prefill_batch_size` 標記實際做法。
+
+結果放在新的 `results/runs/single_gpu_sweep_*`。各模型輸出分 batch 的 CSV 彙整，`figures/batch_1/` 和 `figures/batch_4/` 包含延遲、TPS、相對預設 SDPA 的加速比和 N × 長度熱圖。根目錄的 `figures/llm_tps_overview.png` 彙整三個模型與兩種 batch size。可加 `--smoke` 使用小模型與本地生成的 tokens 跑短測。
+
+Qwen3.5 的 D=256 新版 CUDA Stage 1 使用每分塊單一 CTA。用原本儲存的 post-RoPE QKV 重做同程序對照：
+
+```bash
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python benchmarks/bench_d256.py \
+  --snapshot-index results/runs/qwen35/manifests/qkv.jsonl \
+  --outdir results/runs/qwen35_d256_verify
+```
 
 ## 雙卡 tensor parallel
 

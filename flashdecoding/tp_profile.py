@@ -11,7 +11,7 @@ def summarize_cuda_kernels(events):
         name = event.name.lower()
         if 'nccl' in name:
             group = 'nccl'
-        elif 'attention_kernel<' in name or 'attention_runtime_kernel<' in name:
+        elif any(k in name for k in ('attention_kernel<', 'attention_kernel_d256<', 'attention_runtime_kernel<')):
             group = 'split_kv_attention'
         elif 'merge_kernel<' in name or 'merge_runtime_kernel<' in name:
             group = 'split_kv_merge'

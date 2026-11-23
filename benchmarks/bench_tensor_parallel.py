@@ -15,7 +15,7 @@ import torch.distributed as dist
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from flashdecoding.backends import DECODE_BACKENDS, make_method, select_decode_attention, use_hf_decode_backend
-from flashdecoding.build import cuda_arch_list, load_extension
+from flashdecoding.build import KERNEL_VERSION, cuda_arch_list, load_extension
 from flashdecoding.capture import capture_sdpa, resolve_layer, validate_manifest_row
 from flashdecoding.io import read_jsonl, sha256_file, token_hash
 from flashdecoding.llm import DecodeRunner, generation_position_policy
@@ -36,6 +36,7 @@ def arguments():
     source.add_argument('--manifest', type=Path, help='pretokenized LongBench manifest for this model')
     source.add_argument('--smoke', action='store_true', help='validate TP with a tiny local model and generated token IDs')
     parser.add_argument('--model', choices=MODELS, default='qwen25')
+    parser.add_argument('--batch-sizes', nargs='+', type=int, choices=[1, 4], default=[1])
     parser.add_argument('--single-gpu', action='store_true', help='run one CUDA process without sharding or NCCL')
     parser.add_argument('--seq-lens', type=int, nargs='+')
     parser.add_argument('--samples', type=int, default=25)
@@ -53,6 +54,7 @@ def arguments():
     parser.add_argument('--outdir', type=Path, required=True)
     args = parser.parse_args()
     args.splits = sorted(set(args.splits))
+    args.batch_sizes = sorted(set(args.batch_sizes))
     if args.trials is None:
         args.trials = 1 if args.smoke else 3
     if args.generated_tokens is None:
@@ -71,7 +73,7 @@ def arguments():
     if args.single_gpu:
         if os.environ.get('WORLD_SIZE', '1') != '1' or args.profile_ranks:
             parser.error('--single-gpu requires a single process and does not support --profile-ranks')
-    elif os.environ.get('WORLD_SIZE') != '2' or os.environ.get('LOCAL_WORLD_SIZE') != '2':
+    elif args.batch_sizes != [1] or os.environ.get('WORLD_SIZE') != '2' or os.environ.get('LOCAL_WORLD_SIZE') != '2':
         parser.error('launch on one host with torchrun --standalone --nproc-per-node=2')
     return args
 
@@ -104,10 +106,11 @@ def workload(args):
         rng = random.Random(42)
         cases = []
         for length in sorted(set(args.seq_lens or [128, 512])):
-            ids = [rng.randrange(256) for _ in range(length)]
-            cases.append(dict(sample_id=f'tiny-{length}', target_seq_len=length, token_ids=ids,
-                              prompt_sha256=token_hash(ids), prefill_tokens=length-1, decode_tokens=1,
-                              decode_token_id=ids[-1], status='ok'))
+            for article in range(3 if 4 in args.batch_sizes else 1):
+                ids = [rng.randrange(256) for _ in range(length)]
+                cases.append(dict(sample_id=f'tiny-{length}-{article}', target_seq_len=length, token_ids=ids,
+                                  prompt_sha256=token_hash(ids), prefill_tokens=length-1, decode_tokens=1,
+                                  decode_token_id=ids[-1], status='ok'))
         return cases
     model_id, revision = MODELS[args.model]
     manifest = read_jsonl(args.manifest)
@@ -125,14 +128,59 @@ def workload(args):
     return cases
 
 
-def prefill_cache(model, ids):
-    cache = new_cache(model, force_qwen35_repeated_kv=False)
-    return model.model(input_ids=ids, past_key_values=cache, use_cache=True, return_dict=True).past_key_values
+def batch_workload(cases, sizes):
+    cohorts = {}
+    for case in cases:
+        cohorts.setdefault(case['target_seq_len'], []).append(case)
+    for cohort in cohorts.values():
+        for size in sizes:
+            for index in range(len(cohort)):
+                yield [cohort[(index + offset) % len(cohort)] for offset in range(size)]
 
 
-def reference_and_qkv(model, ids, steps, layer_index, collect_logits):
+def prefill_cache(model, ids, prefill_batch_size=None):
+    def native(batch):
+        cache = new_cache(model, force_qwen35_repeated_kv=False)
+        return model.model(input_ids=batch, past_key_values=cache, use_cache=True,
+                           return_dict=True).past_key_values
+
+    if prefill_batch_size is None or prefill_batch_size == ids.shape[0]:
+        return native(ids)
+    caches = [native(chunk) for chunk in ids.split(prefill_batch_size)]
+    result = caches[0]
+    # All sequences have equal length. A concatenation along the request
+    # dimension preserves both KV and Qwen3.5's per-request DeltaNet state.
+    attributes = ['key_cache', 'value_cache']
+    if hasattr(result, 'conv_states'):
+        attributes += ['conv_states', 'recurrent_states']
+    for name in attributes:
+        lists = [getattr(cache, name) for cache in caches]
+        for layer, entry in enumerate(lists[0]):
+            if entry is None:
+                continue
+            lists[0][layer] = torch.cat([states[layer] for states in lists], dim=0)
+            for states in lists[1:]:
+                states[layer] = None
+    return result
+
+
+def select_prefill_batch_size(model, ids):
+    for size in (4, 2):
+        try:
+            cache = prefill_cache(model, ids, size)
+            torch.cuda.synchronize()
+            del cache
+            return size
+        except torch.cuda.OutOfMemoryError:
+            pass
+        # The exception and its traceback have now released local tensors.
+        torch.cuda.empty_cache()
+    return 1
+
+
+def reference_and_qkv(model, ids, steps, layer_index, collect_logits, prefill_batch_size=None):
     """HF reference token IDs and the first post-RoPE QKV shard on each rank."""
-    cache = prefill_cache(model, ids[:, :-1])
+    cache = prefill_cache(model, ids[:, :-1], prefill_batch_size)
     token = ids[:, -1:]
     world_size = dist.get_world_size() if dist.is_initialized() else 1
     local_kv = model.config.num_key_value_heads // world_size
@@ -189,11 +237,12 @@ def kernel_trial(fn, repeats, device):
     return rank_max([local_us], device)[0]
 
 
-def generation_trial(model, runner, ids, tokens, positions, measure, collect_logits=False, method=BASELINE):
+def generation_trial(model, runner, ids, tokens, positions, measure, collect_logits=False,
+                     method=BASELINE, prefill_batch_size=None):
     if measure:
         sync_start()
         start = time.perf_counter()
-    cache = prefill_cache(model, ids[:, :-1])
+    cache = prefill_cache(model, ids[:, :-1], prefill_batch_size)
     if measure:
         torch.cuda.synchronize()
         prefill_end = time.perf_counter()
@@ -274,7 +323,7 @@ def write_summary(outdir, rows, kind, metric, higher_is_better):
     import pandas as pd
 
     trials = pd.DataFrame(rows)
-    keys = ['target_seq_len', 'sample_id']
+    keys = ['target_seq_len', 'batch_size', 'prefill_batch_size', 'sample_id']
     per_sample = trials.groupby([*keys, 'method', 'n_split'], as_index=False)[metric].median()
     baseline = per_sample[per_sample['method'] == BASELINE].set_index(keys)[metric].rename('official')
     per_sample = per_sample.join(baseline, on=keys)
@@ -282,7 +331,8 @@ def write_summary(outdir, rows, kind, metric, higher_is_better):
     if not official.gt(0).all():
         raise ValueError('Every measured prompt requires a matching official baseline')
     per_sample['speedup_vs_official'] = measured / official if higher_is_better else official / measured
-    summary = per_sample.groupby(['target_seq_len', 'method', 'n_split'], as_index=False).agg(
+    groups = ['target_seq_len', 'batch_size', 'prefill_batch_size', 'method', 'n_split']
+    summary = per_sample.groupby(groups, as_index=False).agg(
         sample_count=('sample_id', 'size'),
         **{f'{metric}_median': (metric, 'median')},
         speedup_vs_official=('speedup_vs_official', 'median'),
@@ -290,20 +340,33 @@ def write_summary(outdir, rows, kind, metric, higher_is_better):
     summary.to_csv(outdir/f'{kind}_summary.csv', index=False)
 
 
-def run_case(args, model, case, backend_rows, llm_rows, device, unsharded, *, profile_ranks=False):
-    validate_manifest_row(case)
+def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, prefill_sizes, *, profile_ranks=False):
+    for row in cases:
+        validate_manifest_row(row)
+    case = cases[0]
     length = case['target_seq_len']
+    batch_size = len(cases)
     position_policy = generation_position_policy(model.config, length, args.generated_tokens, args.allow_position_extension)
-    ids = torch.tensor([case['token_ids']], device=device)
+    ids = torch.tensor([row['token_ids'] for row in cases], device=device)
+    prefill_key = (length, batch_size)
+    if prefill_key not in prefill_sizes:
+        prefill_sizes[prefill_key] = select_prefill_batch_size(model, ids[:, :-1]) if batch_size == 4 else 1
+        if prefill_sizes[prefill_key] < batch_size:
+            print(f'B={batch_size} S={length}: prefill microbatch {prefill_sizes[prefill_key]}', flush=True)
+    prefill_batch_size = prefill_sizes[prefill_key]
     layer = resolve_layer(model.config, 'middle')
     tokens, qkv, replay_sdpa, reference = reference_and_qkv(
-        model, ids, args.generated_tokens, layer, args.smoke)
-    positions = [torch.tensor([[length-1+i]], device=device) for i in range(len(tokens))]
+        model, ids, args.generated_tokens, layer, args.smoke, prefill_batch_size)
+    positions = [torch.full((batch_size, 1), length-1+i, device=device) for i in range(len(tokens))]
     if unsharded is not None:
         cache = prefill_cache(unsharded, ids[:, :-1])
         logits = [unsharded(input_ids=token, past_key_values=cache, use_cache=True).logits for token in tokens]
         torch.testing.assert_close(reference, torch.cat(logits, dim=1), atol=.02, rtol=.03)
-    base = dict(tp_size=1 if args.single_gpu else 2, sample_id=case['sample_id'], target_seq_len=length,
+    base = dict(tp_size=1 if args.single_gpu else 2, batch_size=batch_size,
+                prefill_batch_size=prefill_batch_size, sample_id=case['sample_id'],
+                batch_sample_ids=json.dumps([row['sample_id'] for row in cases]),
+                batch_prompt_sha256=token_hash([row['prompt_sha256'] for row in cases]),
+                target_seq_len=length,
                 prompt_sha256=case['prompt_sha256'], local_q_heads=qkv[0].shape[1],
                 local_kv_heads=qkv[1].shape[1], head_dim=qkv[0].shape[-1])
     methods = [('custom_split', n) for n in args.splits]
@@ -338,20 +401,24 @@ def run_case(args, model, case, backend_rows, llm_rows, device, unsharded, *, pr
     for (method, _), runner in runners.items():
         for _ in range(max(int(args.smoke), args.llm_warmup)):
             logits = generation_trial(model, runner, ids, tokens, positions, measure=False,
-                                      collect_logits=args.smoke, method=method)
+                                      collect_logits=args.smoke, method=method,
+                                      prefill_batch_size=prefill_batch_size)
             if args.smoke:
                 torch.testing.assert_close(logits, reference, atol=.02, rtol=.03)
-    ref_hash = token_hash(torch.cat(tokens, dim=-1)[0].tolist())
+    reference_tokens = torch.cat(tokens, dim=-1).tolist()
+    ref_hash = token_hash(reference_tokens[0] if batch_size == 1 else reference_tokens)
     for trial in range(args.trials):
         order.shuffle(llm_methods)
         for method, n in llm_methods:
             torch.cuda.reset_peak_memory_stats()
             prefill_ms, decode_ms, ttft_ms, e2e_ms, peak_bytes = generation_trial(
-                model, runners[method, n], ids, tokens, positions, measure=True, method=method)
+                model, runners[method, n], ids, tokens, positions, measure=True, method=method,
+                prefill_batch_size=prefill_batch_size)
             llm_rows.append(dict(base, **position_policy, trial=trial, method=method, n_split=n,
                                  effective_n_split=min(n, length), generated_tokens=len(tokens),
                                  reference_tokens_sha256=ref_hash, prefill_ms=prefill_ms, decode_ms=decode_ms,
-                                 ttft_ms=ttft_ms, e2e_ms=e2e_ms, tokens_per_second=len(tokens)*1000/decode_ms,
+                                 ttft_ms=ttft_ms, e2e_ms=e2e_ms, tokens_per_second=batch_size*len(tokens)*1000/decode_ms,
+                                 tokens_per_second_per_sequence=len(tokens)*1000/decode_ms,
                                  peak_allocated_bytes=int(peak_bytes)))
     if profile_ranks:
         profile_rank_decode(args.outdir, model, runners['custom_split', max(args.splits)], ids, tokens,
@@ -382,9 +449,10 @@ def main():
         else:
             gpu_info = [None] * 2
             dist.all_gather_object(gpu_info, gpu)
-        # Keep simultaneous builds for different architectures in different directories.
-        cache_root = Path(os.environ.get('TORCH_EXTENSIONS_DIR', Path.home()/'.cache/torch_extensions'))
-        os.environ['TORCH_EXTENSIONS_DIR'] = str(cache_root / 'flashdecoding_tp' / f'{torch.__version__}-sm{properties.major}{properties.minor}')
+        # The two Transformers environments have different PyTorch header paths.
+        default_cache = (Path.home() / '.cache/torch_extensions/flashdecoding_sweep' /
+                         Path(sys.prefix).name / f'{torch.__version__}-sm{properties.major}{properties.minor}')
+        os.environ.setdefault('TORCH_EXTENSIONS_DIR', str(default_cache))
         load_extension()
         model_id, revision = MODELS[args.model]
         max_pos = max(case['target_seq_len'] for case in cases) + args.generated_tokens
@@ -412,15 +480,21 @@ def main():
                                 '' if args.single_gpu else ' and the same TP projections'),
                             llm_timing=('CUDA-synchronized wall time' if args.single_gpu else
                                         'max of per-rank synchronized wall times, including NCCL all-reduce'),
-                            generation_policy='batch-1 eager teacher-forced with fixed token count',
+                            kernel_version=KERNEL_VERSION,
+                            generation_policy='eager teacher-forced with fixed per-sequence token count',
+                            batch_policy='cyclic rotation per length; B=4 reuses one of three articles per batch',
+                            prefill_policy='native unless B=4 preflight runs out of memory; then split across requests',
+                            tps_definition='aggregate tokens across all batch elements / decode wall time',
                             samples_by_length={length: sum(c['target_seq_len'] == length for c in cases)
                                                for length in sorted({c['target_seq_len'] for c in cases})})
             (args.outdir/'run.json').write_text(json.dumps(metadata, indent=2, default=str)+'\n')
+        batches = list(batch_workload(cases, args.batch_sizes))
+        prefill_sizes = {}
         with torch.inference_mode():
-            for i, case in enumerate(cases, 1):
+            for i, batch in enumerate(batches, 1):
                 if rank == 0:
-                    print(f"[{i}/{len(cases)}] S={case['target_seq_len']} sample={case['sample_id']}", flush=True)
-                run_case(args, model, case, backend_rows, llm_rows, device, unsharded,
+                    print(f"[{i}/{len(batches)}] B={len(batch)} S={batch[0]['target_seq_len']} sample={batch[0]['sample_id']}", flush=True)
+                run_case(args, model, batch, backend_rows, llm_rows, device, unsharded, prefill_sizes,
                          profile_ranks=args.profile_ranks and i == 1)
                 if rank == 0:
                     write_rows(args.outdir/'backends.csv', backend_rows)
