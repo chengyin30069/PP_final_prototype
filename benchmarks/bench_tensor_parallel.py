@@ -1,6 +1,6 @@
 """Measure Split-KV and batch-1 generation on one GPU or with NCCL TP=2."""
 import argparse
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import csv
 from functools import partial
 import json
@@ -48,6 +48,10 @@ def arguments():
     parser.add_argument('--kernel-warmup', type=int, default=10)
     parser.add_argument('--kernel-repeats', type=int, default=50)
     parser.add_argument('--llm-warmup', type=int, default=1)
+    parser.add_argument('--decode-cpu', type=int,
+                        help='bind the single-GPU submitting thread to this CPU for warmup and timed decode/kernel work')
+    parser.add_argument('--hf-and-custom-only', action='store_true',
+                        help='measure HF default SDPA and the selected custom splits')
     parser.add_argument('--shuffle-cases', action='store_true', help='interleave prompt lengths and batch sizes in a fixed random order')
     parser.add_argument('--reserve-qwen35-kv', action='store_true', help='reserve the decode KV budget after prefill for all Qwen3.5 methods')
     parser.add_argument('--profile-ranks', action='store_true',
@@ -72,6 +76,11 @@ def arguments():
         parser.error('context lengths must be at least 2 tokens')
     if args.reserve_qwen35_kv and (args.model != 'qwen35' or not args.single_gpu):
         parser.error('--reserve-qwen35-kv requires single-GPU Qwen3.5')
+    if args.decode_cpu is not None:
+        if not args.single_gpu or not hasattr(os, 'sched_setaffinity'):
+            parser.error('--decode-cpu requires Linux single-GPU mode')
+        if args.decode_cpu not in os.sched_getaffinity(0):
+            parser.error(f'CPU {args.decode_cpu} is outside the current affinity mask')
     if args.outdir.exists():
         parser.error('--outdir must be new')
     if args.single_gpu:
@@ -222,6 +231,20 @@ def sync_start():
         dist.barrier()
 
 
+@contextmanager
+def submission_affinity(cpu):
+    """Bind the calling thread for GPU submission and restore its prior mask."""
+    if cpu is None:
+        yield
+        return
+    original = os.sched_getaffinity(0)
+    os.sched_setaffinity(0, {cpu})
+    try:
+        yield
+    finally:
+        os.sched_setaffinity(0, original)
+
+
 def rank_max(values, device):
     if not dist.is_initialized():
         return values
@@ -244,7 +267,7 @@ def kernel_trial(fn, repeats, device):
 
 
 def generation_trial(model, runner, ids, tokens, positions, measure, collect_logits=False,
-                     method=BASELINE, prefill_batch_size=None, decode_budget=0):
+                     method=BASELINE, prefill_batch_size=None, decode_budget=0, decode_cpu=None):
     if measure:
         sync_start()
         start = time.perf_counter()
@@ -255,29 +278,32 @@ def generation_trial(model, runner, ids, tokens, positions, measure, collect_log
     logits = []
     before = call_count()
     context = use_hf_decode_backend(method) if method in DECODE_BACKENDS else nullcontext()
-    with context:
-        for i, (token, position) in enumerate(zip(tokens, positions)):
-            if runner is None:
-                output = model(input_ids=token, past_key_values=cache, use_cache=True, return_dict=True)
-                scores = output.logits
-                cache = output.past_key_values
-            else:
-                _, scores = runner.step(token, cache, position)
-            scores[:, -1].argmax(dim=-1)
-            if collect_logits:
-                logits.append(scores)
-            if measure and i == 0:
-                torch.cuda.synchronize()
-                first_token = time.perf_counter()
-    if measure:
-        torch.cuda.synchronize()
-        end = time.perf_counter()
+    with submission_affinity(decode_cpu):
+        if measure:
+            decode_start = time.perf_counter() if decode_cpu is not None else prefill_end
+        with context:
+            for i, (token, position) in enumerate(zip(tokens, positions)):
+                if runner is None:
+                    output = model(input_ids=token, past_key_values=cache, use_cache=True, return_dict=True)
+                    scores = output.logits
+                    cache = output.past_key_values
+                else:
+                    _, scores = runner.step(token, cache, position)
+                scores[:, -1].argmax(dim=-1)
+                if collect_logits:
+                    logits.append(scores)
+                if measure and i == 0:
+                    torch.cuda.synchronize()
+                    first_token = time.perf_counter()
+        if measure:
+            torch.cuda.synchronize()
+            end = time.perf_counter()
     expected = len(tokens) * len(full_attention_layers(model.config)) if runner is not None else 0
     if call_count() - before != expected or cache.get_seq_length() != ids.shape[1] + len(tokens) - 1:
         raise RuntimeError('Generation did not execute the expected custom calls or cache updates')
     if not measure:
         return torch.cat(logits, dim=1) if logits else None
-    return rank_max([(prefill_end-start)*1000, (end-prefill_end)*1000,
+    return rank_max([(prefill_end-start)*1000, (end-decode_start)*1000,
                      (first_token-start)*1000, (end-start)*1000,
                      torch.cuda.max_memory_allocated(ids.device)], ids.device)
 
@@ -375,10 +401,10 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
                 batch_prompt_sha256=token_hash([row['prompt_sha256'] for row in cases]),
                 target_seq_len=length,
                 prompt_sha256=case['prompt_sha256'], local_q_heads=qkv[0].shape[1],
-                local_kv_heads=qkv[1].shape[1], head_dim=qkv[0].shape[-1])
+                local_kv_heads=qkv[1].shape[1], head_dim=qkv[0].shape[-1], submission_cpu=args.decode_cpu)
     methods = [('custom_split', n) for n in args.splits]
     work = {(BASELINE, 0): replay_sdpa}
-    if args.single_gpu:
+    if args.single_gpu and not args.hf_and_custom_only:
         for method in DECODE_BACKENDS:
             if method == 'sdpa_flash' and torch.cuda.get_device_capability(device) < (8, 0):
                 continue
@@ -387,19 +413,20 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
     for method, n in methods:
         fn, _ = make_method(method, *qkv, n)
         work[method, n] = fn
-    for fn in work.values():
-        if args.smoke:
-            torch.testing.assert_close(fn(), oracle, atol=.02, rtol=.02)
-        for _ in range(args.kernel_warmup):
-            fn()
     order = random.Random(42)
-    for trial in range(args.trials):
-        candidates = list(work)
-        order.shuffle(candidates)
-        for method, n in candidates:
-            critical_us = kernel_trial(work[method, n], args.kernel_repeats, device)
-            backend_rows.append(dict(base, layer_index=layer, trial=trial, method=method, n_split=n,
-                                     effective_n_split=min(n, length), latency_us=critical_us))
+    with submission_affinity(args.decode_cpu):
+        for fn in work.values():
+            if args.smoke:
+                torch.testing.assert_close(fn(), oracle, atol=.02, rtol=.02)
+            for _ in range(args.kernel_warmup):
+                fn()
+        for trial in range(args.trials):
+            candidates = list(work)
+            order.shuffle(candidates)
+            for method, n in candidates:
+                critical_us = kernel_trial(work[method, n], args.kernel_repeats, device)
+                backend_rows.append(dict(base, layer_index=layer, trial=trial, method=method, n_split=n,
+                                         effective_n_split=min(n, length), latency_us=critical_us))
     llm_methods = methods + [key for key in work if key[1] == 0]
     work.clear()
     del qkv, oracle, fn, _, replay_sdpa
@@ -409,7 +436,8 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
         for _ in range(max(int(args.smoke), args.llm_warmup)):
             logits = generation_trial(model, runner, ids, tokens, positions, measure=False,
                                       collect_logits=args.smoke, method=method,
-                                      prefill_batch_size=prefill_batch_size, decode_budget=decode_budget)
+                                      prefill_batch_size=prefill_batch_size, decode_budget=decode_budget,
+                                      decode_cpu=args.decode_cpu)
             if args.smoke:
                 torch.testing.assert_close(logits, reference, atol=.02, rtol=.03)
     reference_tokens = torch.cat(tokens, dim=-1).tolist()
@@ -421,7 +449,7 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
             started_unix = time.time()
             prefill_ms, decode_ms, ttft_ms, e2e_ms, peak_bytes = generation_trial(
                 model, runners[method, n], ids, tokens, positions, measure=True, method=method,
-                prefill_batch_size=prefill_batch_size, decode_budget=decode_budget)
+                prefill_batch_size=prefill_batch_size, decode_budget=decode_budget, decode_cpu=args.decode_cpu)
             llm_rows.append(dict(base, **position_policy, trial=trial, method=method, n_split=n,
                                  effective_n_split=min(n, length), generated_tokens=len(tokens),
                                  reference_tokens_sha256=ref_hash, prefill_ms=prefill_ms, decode_ms=decode_ms,
@@ -501,10 +529,15 @@ def main():
                             decode_kv_policy=('reserved at end of prefill; reserve cost included in prefill' if args.reserve_qwen35_kv
                                               else 'dynamic append'), qwen35_recurrent_rule=recurrent_rule,
                             cpu_affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else None,
+                            submission_affinity=dict(cpu=args.decode_cpu, scope='calling thread during kernel and decode',
+                                                     transition_in_decode_timing=False),
                             tps_definition='aggregate tokens across all batch elements / decode wall time',
                             samples_by_length={length: sum(c['target_seq_len'] == length for c in cases)
                                                for length in sorted({c['target_seq_len'] for c in cases})})
             (args.outdir/'run.json').write_text(json.dumps(metadata, indent=2, default=str)+'\n')
+            if args.decode_cpu is not None:
+                print(f'CPU {args.decode_cpu} for kernel and decode submission; prefill affinity: {metadata["cpu_affinity"]}',
+                      flush=True)
         batches = list(batch_workload(cases, args.batch_sizes))
         if args.shuffle_cases:
             random.Random(24).shuffle(batches)

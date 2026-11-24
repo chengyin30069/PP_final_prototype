@@ -1,4 +1,6 @@
 """The long-context workload must never silently drop or replace articles at long S."""
+from concurrent.futures import ThreadPoolExecutor
+import os
 from types import SimpleNamespace
 import pytest
 from scripts.prepare_longbench import select_documents, build_rows, TOKENIZERS
@@ -20,6 +22,62 @@ def test_batch_four_fills_from_the_same_three_articles_evenly():
         ['A'], ['B'], ['C'],
         list('ABCA'), list('BCAB'), list('CABC'),
     ]
+
+
+@pytest.mark.skipif(not hasattr(os, 'sched_setaffinity'), reason='Linux affinity required')
+def test_submission_affinity_restores_mask_and_leaves_worker_unchanged():
+    from benchmarks.bench_tensor_parallel import submission_affinity
+
+    mask = os.sched_getaffinity(0)
+    if len(mask) < 2:
+        pytest.skip('Needs at least two eligible CPUs')
+    cpu = min(mask)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        assert pool.submit(os.sched_getaffinity, 0).result() == mask
+        with pytest.raises(RuntimeError, match='decode failed'):
+            with submission_affinity(cpu):
+                assert os.sched_getaffinity(0) == {cpu}
+                assert pool.submit(os.sched_getaffinity, 0).result() == mask
+                raise RuntimeError('decode failed')
+    assert os.sched_getaffinity(0) == mask
+
+
+def test_generation_separates_prefill_and_decode_affinity(monkeypatch):
+    from contextlib import contextmanager
+    import torch
+    from benchmarks import bench_tensor_parallel as bench
+
+    calls = []
+    ids = torch.zeros(1, 3, dtype=torch.long)
+    token = ids[:, -1:]
+    cache = SimpleNamespace(get_seq_length=lambda: 4)
+
+    @contextmanager
+    def affinity(cpu):
+        assert cpu == 6
+        calls.append('pin')
+        try:
+            yield
+        finally:
+            calls.append('restore')
+
+    def prefill(*args):
+        calls.append('prefill')
+        return cache
+
+    def hf_step(**kwargs):
+        calls.append('decode')
+        return SimpleNamespace(logits=ids[:, None, :], past_key_values=cache)
+
+    ticks = iter((0, 2, 2.5, 3, 4))
+    monkeypatch.setattr(bench, 'time', SimpleNamespace(perf_counter=lambda: next(ticks)))
+    monkeypatch.setattr(bench, 'prefill_cache', prefill)
+    monkeypatch.setattr(bench, 'submission_affinity', affinity)
+    monkeypatch.setattr(bench.torch.cuda, 'synchronize', lambda: None)
+    monkeypatch.setattr(bench.torch.cuda, 'max_memory_allocated', lambda _: 0)
+    timed = bench.generation_trial(hf_step, None, ids, [token, token], [0, 1], measure=True, decode_cpu=6)
+    assert calls == ['prefill', 'pin', 'decode', 'decode', 'restore']
+    assert timed[:4] == [2000, 1500, 3000, 4000]
 
 
 def records():

@@ -107,18 +107,21 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/run_single_gpu_sweep.sh \
 ### 只重跑 Qwen3.5-2B
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 bash scripts/rerun_qwen35_single_gpu_sweep.sh
+CUDA_VISIBLE_DEVICES=0 bash scripts/rerun_qwen35_single_gpu_sweep.sh --decode-cpu 6
 ```
 
 腳本沿用 `results/runs/single_gpu_sweep_vNJF6t` 的 Qwen3.5 LongBench manifest，並驗證 SHA-256。預設重跑 128 到 64K、B=1/4、N=2/4/8/16/32/64。Qwen2.5 與 Llama3.2 沿用原本的 CSV 和量測設定。新目錄包含三個模型的重繪圖、`figures/llm_tps_overview.png`、`provenance.json` 和 GPU 遙測。4K 附近可先做短測：
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 bash scripts/rerun_qwen35_single_gpu_sweep.sh \
-  --outdir results/runs/qwen35_4k_check -- \
-  --seq-lens 2048 4096 8192 --trials 1 --generated-tokens 32
+  --decode-cpu 6 --outdir results/runs/qwen35_4k_check -- \
+  --seq-lens 2048 4096 8192 --batch-sizes 4 --hf-and-custom-only \
+  --splits 64 --trials 3 --generated-tokens 64
 ```
 
 新 Qwen3.5 結果中，HF 與自製 decode 共用 GPU 端的 DeltaNet recurrent fallback，並在 prefill 結束時預留 decode KV 空間。預留成本計入 prefill 和 E2E。`llm.csv` 的 `started_unix` 可對照 GPU 遙測，`run.json` 記錄 CPU affinity 與 cache 設定。可用 `--cpu-list` 將 benchmark 綁定到指定 CPU 核心。
+
+`--decode-cpu` 只在單卡 kernel benchmark 與模型 decode 期間綁定提交執行緒，prefill 沿用程序原本的 CPU affinity。CPU 6 是本機 GPU 0 profiling 驗證過的核心，核心編號可依主機調整。兩份原始 CSV 的 `submission_cpu` 記錄所用核心。Affinity 切換時間排除於 decode TPS，計入 TTFT 與 E2E 的 wall time。
 
 Qwen3.5 的 D=256 新版 CUDA Stage 1 使用每分塊單一 CTA。用原本儲存的 post-RoPE QKV 重做同程序對照：
 

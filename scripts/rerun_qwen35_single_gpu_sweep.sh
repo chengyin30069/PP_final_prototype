@@ -8,9 +8,10 @@ source_run=results/runs/single_gpu_sweep_vNJF6t
 manifest=
 outdir=
 cpu_list=
+decode_cpu=
 while (($#)); do
   case "$1" in
-    --source-run|--manifest|--outdir|--cpu-list)
+    --source-run|--manifest|--outdir|--cpu-list|--decode-cpu)
       if (($# < 2)); then
         echo "$1 requires a value" >&2
         exit 2
@@ -20,6 +21,7 @@ while (($#)); do
         --manifest) manifest=$2 ;;
         --outdir) outdir=$2 ;;
         --cpu-list) cpu_list=$2 ;;
+        --decode-cpu) decode_cpu=$2 ;;
       esac
       shift 2
       ;;
@@ -31,11 +33,12 @@ Usage: bash scripts/rerun_qwen35_single_gpu_sweep.sh [OPTIONS] [-- BENCHMARK_ARG
   --manifest FILE    Relocate the original Qwen3.5 LongBench manifest (SHA-256 must match).
   --outdir DIR       New output directory. Defaults to a unique directory under results/runs.
   --cpu-list LIST    Optional taskset list for the benchmark process, for example 0-15,32-47.
+  --decode-cpu CPU   Bind only the thread submitting kernel and decode work to this Linux CPU.
   CUDA_VISIBLE_DEVICES selects one GPU (default: 0).
 
 The default reproduces the 128–64K, B=1/4, N=2/4/8/16/32/64 matrix for Qwen3.5.
 Qwen2.5 and Llama3.2 CSVs are copied from the source run and all figures are regenerated.
-For a focused run, pass -- --seq-lens 2048 4096 8192 --trials 1 --generated-tokens 32.
+For a focused run, pass -- --seq-lens 2048 4096 8192 --hf-and-custom-only --splits 64.
 HELP
       exit 0
       ;;
@@ -102,6 +105,10 @@ fi
 echo "Results: $outdir"
 
 launch=("$python" benchmarks/bench_tensor_parallel.py)
+affinity=()
+if [[ -n "$decode_cpu" ]]; then
+  affinity=(--decode-cpu "$decode_cpu")
+fi
 if [[ -n "$cpu_list" ]]; then
   launch=(taskset -c "$cpu_list" "${launch[@]}")
 fi
@@ -116,7 +123,7 @@ fi
 "${launch[@]}" --single-gpu --batch-sizes 1 4 \
   --seq-lens 128 256 512 1024 2048 4096 8192 16384 32768 65536 \
   --samples 3 --long-samples 3 --samples-64k 3 --splits 2 4 8 16 32 64 \
-  "$@" --shuffle-cases --reserve-qwen35-kv --model qwen35 --manifest "$manifest" \
+  "$@" "${affinity[@]}" --shuffle-cases --reserve-qwen35-kv --model qwen35 --manifest "$manifest" \
   --outdir "$outdir/qwen35" 2>&1 | tee "$outdir/qwen35.log"
 
 for model in qwen25 llama32; do
