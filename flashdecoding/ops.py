@@ -8,15 +8,15 @@ import torch
 _CALLS = 0
 
 @torch.library.custom_op('flashdecoding::decode', mutates_args=(), device_types='cuda')
-def decode(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, n_split: int) -> torch.Tensor:
+def decode(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, n_split: int, shared_read: bool = True) -> torch.Tensor:
     from .api import Workspace
     global _CALLS
     _CALLS += 1
-    return Workspace(q, k, v, n_split).run()
+    return Workspace(q, k, v, n_split, shared_read=shared_read).run()
 
 
 @decode.register_fake
-def _decode_fake(q, k, v, n_split):
+def _decode_fake(q, k, v, n_split, shared_read=True):
     torch._check(q.ndim == 4 and k.ndim == 4 and v.ndim == 4)
     torch._check(q.shape[2] == 1)
     torch._check(q.shape[-1] > 0)

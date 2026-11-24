@@ -1,6 +1,7 @@
 """Paired old/new D=256 Stage 1, merge and total latency on saved Qwen3.5 QKV."""
 import argparse
 import csv
+from functools import partial
 import json
 from pathlib import Path
 import random
@@ -89,7 +90,7 @@ def main():
         reference = attention_reference(q, k, v)
         methods = {('pytorch_default_sdpa', 0): (lambda: F.scaled_dot_product_attention(q, k, v, enable_gqa=True), None)}
         for n in SPLITS:
-            for name, cls in [('legacy', LegacyWorkspace), ('specialized', Workspace)]:
+            for name, cls in [('legacy', LegacyWorkspace), ('specialized', partial(Workspace, shared_read=False))]:
                 ws = cls(q, k, v, n)
                 methods[name, n] = (ws.run, ws)
         checks = {}

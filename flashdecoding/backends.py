@@ -80,7 +80,7 @@ def make_method(method,q,k,v,n_split):
             raise NotImplementedError('Official FlashAttention-2 requires compute capability >= 8.0')
         raise NotImplementedError('Official FlashAttention-2 baseline is not configured; eager and forced SDPA baselines are available')
     if method.startswith('custom_'):
-        ws=Workspace(q,k,v,1 if method=='custom_unsplit' else n_split)
+        ws=Workspace(q,k,v,1 if method=='custom_unsplit' else n_split,shared_read=method!='custom_per_head')
         return ws.run,ws
     if method=='eager_fp16':
         return lambda:eager_attention(q,k,v),None

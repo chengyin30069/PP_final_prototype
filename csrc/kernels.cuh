@@ -7,7 +7,8 @@
 #include <c10/cuda/CUDAException.h>
 
 void launch_unsplit(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor out, bool legacy_d256);
-void launch_split(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n, bool legacy_d256);
+void launch_split(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n, bool legacy_d256, bool shared_read);
+bool launch_shared_read(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n);
 void launch_merge(torch::Tensor m, torch::Tensor l, torch::Tensor p, torch::Tensor out);
 
 #ifdef __CUDACC__

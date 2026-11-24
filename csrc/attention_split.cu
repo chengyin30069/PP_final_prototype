@@ -1,5 +1,6 @@
 #include "kernels.cuh"
-void launch_split(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n, bool legacy_d256) {
+void launch_split(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n, bool legacy_d256, bool shared_read) {
+    if (shared_read && launch_shared_read(q,k,v,m,l,p,n)) return;
     auto stream=c10::cuda::getCurrentCUDAStream();
     int B=q.size(0), H=q.size(1), Hkv=k.size(1), S=k.size(2);
     int grid_y = n < 65535 ? n : 65535;

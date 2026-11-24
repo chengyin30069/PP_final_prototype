@@ -40,11 +40,12 @@ def validate(q, k, v, n_split):
 
 class Workspace:
     """Internal reusable storage for CUDA Event steady-state measurements."""
-    def __init__(self, q, k, v, n_split):
+    def __init__(self, q, k, v, n_split, *, shared_read=True):
         self.n = validate(q, k, v, n_split)
         self.q, self.k, self.v = q, k, v
         self.out = torch.empty_like(q)
         self.ext = load_extension()
+        self.split_out = self.ext.split_out if shared_read else self.ext._per_head_split_out
         self.scratch_bytes = 0
         if self.n > 1:
             shape = (q.shape[0], q.shape[1], self.n)
@@ -57,7 +58,7 @@ class Workspace:
         if self.n == 1:
             self.ext.unsplit_out(self.q, self.k, self.v, self.out)
         else:
-            self.ext.split_out(self.q, self.k, self.v, self.m, self.l, self.p, self.n)
+            self.split_out(self.q, self.k, self.v, self.m, self.l, self.p, self.n)
 
     def stage2(self):
         if self.n > 1:

@@ -81,7 +81,7 @@ def test_compiled_d256_dispatches_specialized_kernel():
         torch.cuda.synchronize()
     compare_to_oracle(output, expected)
     assert call_count() == before + 1
-    assert any('attention_kernel_d256<' in e.name for e in prof.events())
+    assert any('attention_kernel_shared_read<256, 4>' in e.name for e in prof.events())
     assert not any('_scaled_dot_product' in e.name for e in prof.events())
     report = tracker.report()
     assert report['compile_custom_op_nodes'] and not report['compile_graph_breaks']

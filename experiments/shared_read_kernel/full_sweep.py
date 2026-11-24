@@ -17,7 +17,12 @@ class Shared(GQA):
 
 
 Old = api.Workspace
-new = lambda q, k, v, n: Shared(q, k, v, n - 1000) if n >= 1000 else Old(q, k, v, n)
+def new(q, k, v, n, *, shared_read=True):
+    # Preserve the prototype's original encoding after the integrated kernel
+    # became the default for ordinary split counts.
+    return Shared(q, k, v, n - 1000) if n >= 1000 else Old(q, k, v, n, shared_read=False)
+
+
 api.Workspace = new; fb.Workspace = new
 fb.DECODE_BACKENDS = ()          # keep only the HF default baseline
 if __name__ == '__main__':

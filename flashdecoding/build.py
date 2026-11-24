@@ -4,11 +4,12 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = [ROOT / 'csrc' / f for f in ('bindings.cpp', 'attention_unsplit.cu', 'attention_split.cu', 'attention_merge.cu')]
+SOURCES = [ROOT / 'csrc' / f for f in ('bindings.cpp', 'attention_unsplit.cu', 'attention_split.cu',
+                                     'attention_shared_read.cu', 'attention_merge.cu')]
 FLAGS = ['-O3', '-std=c++17']
 CUDA_FLAGS = FLAGS + ['-lineinfo']
-KERNEL_VERSION = 'tile32-d256-strided-kv-merge-v5'
-EXTENSION_NAME = 'flashdecoding_cuda_v3'
+KERNEL_VERSION = 'tile32-shared-read-strided-kv-v6'
+EXTENSION_NAME = 'flashdecoding_cuda_v4'
 
 def cuda_arch_list(device=None):
     """Use an explicit build target, otherwise the selected CUDA device."""

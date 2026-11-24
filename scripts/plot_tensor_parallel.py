@@ -18,9 +18,9 @@ METHOD_STYLES = {
     'sdpa_efficient': ('SDPA efficient', '#586478', '--', 'D'),
     'sdpa_flash': ('SDPA Flash (PyTorch)', '#007785', '--', 'X'),
 }
-SPLIT_COLORS = ['#586478', '#8A4991', '#85632E', '#37937C', '#376BC2', '#D25428']
-SPLIT_MARKERS = ['v', 'P', 'x', 's', '^', 'o']
-DEFAULT_SPLIT_STYLES = (2, 4, 8, 16, 32, 64)
+SPLIT_COLORS = ['#586478', '#8A4991', '#85632E', '#37937C', '#376BC2', '#D25428', '#806B13', '#A53969']
+SPLIT_MARKERS = ['v', 'P', 'x', 's', '^', 'o', '*', 'p']
+DEFAULT_SPLIT_STYLES = (2, 4, 8, 16, 32, 64, 128, 256)
 TIMING_LABELS = {
     'prefill_ms': 'Prefill latency (ms)',
     'ttft_ms': 'Time to first token (ms)',
@@ -33,13 +33,15 @@ def length_label(length):
 
 def plot_metric(ax, data, lengths, metric, ylabel, log_base=None):
     groups = data.groupby(['method', 'n_split'])
-    extra_splits = sorted(n for _, n in groups.groups if n > 0 and n not in DEFAULT_SPLIT_STYLES)
+    extra_splits = sorted({n for _, n in groups.groups if n > 0 and n not in DEFAULT_SPLIT_STYLES})
     split_counts = [*DEFAULT_SPLIT_STYLES, *extra_splits]
+    paired = 'custom_per_head' in data.method.values
     for (method, n), rows in sorted(groups, key=lambda group: (group[0][1] == 0, group[0][1], group[0][0])):
         if n:
             i = split_counts.index(n)
-            label, color, line, marker = (f'Custom N={n}', SPLIT_COLORS[i % len(SPLIT_COLORS)],
-                                          '-', SPLIT_MARKERS[i % len(SPLIT_MARKERS)])
+            variant = 'Per-head' if method == 'custom_per_head' else 'Shared-read' if paired else 'Custom'
+            label, color, line, marker = (f'{variant} N={n}', SPLIT_COLORS[i % len(SPLIT_COLORS)],
+                                          ':' if method == 'custom_per_head' else '-', SPLIT_MARKERS[i % len(SPLIT_MARKERS)])
         else:
             label, color, line, marker = METHOD_STYLES[method]
         values = rows.set_index('target_seq_len')[metric].reindex(lengths)
@@ -82,11 +84,11 @@ def save_comparison(data, lengths, title, metric, ylabel, path, log_base=None):
     return save(fig, path)
 
 
-def plot_split_grid(backend, llm, lengths, title, path):
+def plot_split_grid(backend, llm, lengths, title, path, *, metric='speedup_vs_official', baseline='HF default SDPA'):
     fig, axes = plt.subplots(2, 1, figsize=(10, 7), layout='constrained')
     for ax, data, label in zip(axes, (backend, llm), ('Kernel latency speedup', 'LLM decode TPS speedup')):
-        grid = data[data.n_split.gt(0)].pivot(index='n_split', columns='target_seq_len',
-                                            values='speedup_vs_official').reindex(columns=lengths)
+        grid = data.loc[data.n_split.gt(0) & ~data.method.eq('custom_per_head')].pivot(
+            index='n_split', columns='target_seq_len', values=metric).reindex(columns=lengths)
         ratios = grid.to_numpy(dtype=float)
         log_ratios = np.log2(ratios)
         limit = max(1, np.nanmax(np.abs(log_ratios)))
@@ -102,7 +104,7 @@ def plot_split_grid(backend, llm, lengths, title, path):
         ax.set_title(label)
         fig.colorbar(chart, ax=ax, label='log₂(speedup)', shrink=.86)
     axes[-1].set_xlabel('Prompt tokens')
-    fig.suptitle(title + '  |  HF default SDPA baseline')
+    fig.suptitle(f'{title}  |  {baseline} baseline')
     return save(fig, path)
 
 
@@ -150,6 +152,9 @@ def plot_batch(backend, llm, raw, lengths, title, figures, tp_size, batch):
     paths.append(save(fig, figures / 'llm' / 'latency.png'))
     if tp_size == 1:
         paths.append(plot_split_grid(backend, llm, lengths, title, figures / 'split_sweep.png'))
+        if 'speedup_vs_per_head' in backend and 'speedup_vs_per_head' in llm:
+            paths.append(plot_split_grid(backend, llm, lengths, title, figures / 'shared_read_vs_per_head.png',
+                                         metric='speedup_vs_per_head', baseline='Per-head Split-KV'))
     return paths
 
 

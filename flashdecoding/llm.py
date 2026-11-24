@@ -25,7 +25,7 @@ def generation_position_policy(config, context, steps, allow_extension=False):
                 position_limit_policy='native_default_rope_extrapolation' if excess else 'within_native_limit')
 
 
-def layer_step(hidden,cos,sin,k,v,layer,backend,n_split):
+def layer_step(hidden,cos,sin,k,v,layer,backend,n_split,shared_read=True):
     residual=hidden
     x=layer.input_layernorm(hidden)
     attn=layer.self_attn
@@ -37,7 +37,7 @@ def layer_step(hidden,cos,sin,k,v,layer,backend,n_split):
     k=torch.cat((k,new_k),dim=2)
     v=torch.cat((v,new_v),dim=2)
     if backend=='custom':
-        out=decode(q.contiguous(),k.contiguous(),v.contiguous(),n_split)
+        out=decode(q.contiguous(),k.contiguous(),v.contiguous(),n_split,shared_read)
     else:
         out=F.scaled_dot_product_attention(q,repeat_kv(k,attn.num_key_value_groups),
                                           repeat_kv(v,attn.num_key_value_groups),dropout_p=0.0,is_causal=False)
@@ -53,18 +53,19 @@ def output_step(hidden,norm,lm_head):
 
 
 class DecodeRunner:
-    def __new__(cls,model,custom=False,compiled=False,n_split=16):
+    def __new__(cls,model,custom=False,compiled=False,n_split=16,*,shared_read=True):
         if model.config.model_type=='qwen3_5_text':
             from .qwen35 import Qwen35DecodeRunner
-            return Qwen35DecodeRunner(model,custom,compiled,n_split)
+            return Qwen35DecodeRunner(model,custom,compiled,n_split,shared_read=shared_read)
         return super().__new__(cls)
 
-    def __init__(self,model,custom=False,compiled=False,n_split=16):
+    def __init__(self,model,custom=False,compiled=False,n_split=16,*,shared_read=True):
         if model.config.model_type not in ['qwen2','llama'] or getattr(model.config,'use_sliding_window',False):
             raise ValueError('Only full-attention Qwen2/Qwen2.5 and Llama supported')
         self.model=model
         self.backend='custom' if custom else 'sdpa'
         self.n_split=n_split
+        self.shared_read=shared_read
         self.compiled=compiled
         self.tracker=CompileTracker()
         self.layer_fn=self.tracker.wrap(layer_step) if compiled else layer_step
@@ -75,7 +76,7 @@ class DecodeRunner:
         cos,sin=self.model.model.rotary_emb(hidden,position)
         for i,layer in enumerate(self.model.model.layers):
             hidden,k,v=self.layer_fn(hidden,cos,sin,cache.key_cache[i],cache.value_cache[i],
-                                     layer,self.backend,self.n_split)
+                                     layer,self.backend,self.n_split,self.shared_read)
             cache.key_cache[i],cache.value_cache[i]=k,v
         # DynamicCache's seen-token metadata must agree with its tensor lengths.
         cache._seen_tokens=cache.key_cache[0].shape[2]

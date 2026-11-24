@@ -104,6 +104,16 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/run_single_gpu_sweep.sh \
 
 結果放在新的 `results/runs/single_gpu_sweep_*`。各模型輸出分 batch 的 CSV 彙整，`figures/batch_1/` 和 `figures/batch_4/` 包含延遲、TPS、相對預設 SDPA 的加速比和 N × 長度熱圖。根目錄的 `figures/llm_tps_overview.png` 彙整三個模型與兩種 batch size。可加 `--smoke` 使用小模型與本地生成的 tokens 跑短測。
 
+### Shared-read GQA 配對量測
+
+Split-KV 在三個模型的 GQA 形狀下，讓同一個 CTA 共用 K/V 載入，並為每個 query head 保留獨立的 softmax 狀態。`--compare-per-head` 會在同一輪量測逐 head 與 shared-read，兩邊各用相同的 N。`speedup_vs_per_head` 與 `shared_read_vs_per_head.png` 都由同一 prompt 的配對結果計算。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 bash scripts/run_single_gpu_sweep.sh \
+  --decode-cpu 6 --manifest-dir results/runs/tp_all_3_cLo1wk -- \
+  --compare-per-head --hf-and-custom-only --splits 2 4 8 16 32 64 128 256
+```
+
 ### 只重跑 Qwen3.5-2B
 
 ```bash

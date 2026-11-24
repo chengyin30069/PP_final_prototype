@@ -40,10 +40,10 @@ void unsplit_out(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tenso
     TORCH_CHECK(!out.is_alias_of(k) && !out.is_alias_of(v), "Output must not alias input");
     c10::cuda::CUDAGuard guard(q.device()); launch_unsplit(q,k,v,out,Legacy);
 }
-template<bool Legacy = false>
+template<bool Legacy = false, bool SharedRead = !Legacy>
 void split_out(torch::Tensor q, torch::Tensor k, torch::Tensor v, torch::Tensor m, torch::Tensor l, torch::Tensor p, int64_t n) {
     validate(q,k,v,Legacy); TORCH_CHECK(n<=k.size(2), "Empty splits forbidden"); check_scratch(q,m,l,p,n);
-    c10::cuda::CUDAGuard guard(q.device()); launch_split(q,k,v,m,l,p,n,Legacy);
+    c10::cuda::CUDAGuard guard(q.device()); launch_split(q,k,v,m,l,p,n,Legacy,SharedRead);
 }
 void merge_out(torch::Tensor m, torch::Tensor l, torch::Tensor p, torch::Tensor out) {
     TORCH_CHECK(out.is_cuda() && out.dim()==4 && out.size(2)==1 && out.size(3)>0 && out.size(3)<=std::numeric_limits<int>::max() && out.scalar_type()==torch::kFloat16 && out.is_contiguous(), "Invalid merge output");
@@ -53,6 +53,7 @@ void merge_out(torch::Tensor m, torch::Tensor l, torch::Tensor p, torch::Tensor 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME,m) {
     m.def("unsplit_out", &unsplit_out<>);
     m.def("split_out", &split_out<>);
+    m.def("_per_head_split_out", &split_out<false, false>);
     m.def("merge_out", &merge_out);
     // Private hooks for paired benchmarking of D=256 in the same process.
     m.def("_legacy_unsplit_out", &unsplit_out<true>);

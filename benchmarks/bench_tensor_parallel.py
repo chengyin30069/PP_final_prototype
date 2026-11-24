@@ -52,6 +52,8 @@ def arguments():
                         help='bind the single-GPU submitting thread to this CPU for warmup and timed decode/kernel work')
     parser.add_argument('--hf-and-custom-only', action='store_true',
                         help='measure HF default SDPA and the selected custom splits')
+    parser.add_argument('--compare-per-head', action='store_true',
+                        help='pair shared-read and per-head Stage 1 at the same split counts')
     parser.add_argument('--shuffle-cases', action='store_true', help='interleave prompt lengths and batch sizes in a fixed random order')
     parser.add_argument('--reserve-qwen35-kv', action='store_true', help='reserve the decode KV budget after prefill for all Qwen3.5 methods')
     parser.add_argument('--profile-ranks', action='store_true',
@@ -363,11 +365,22 @@ def write_summary(outdir, rows, kind, metric, higher_is_better):
     if not official.gt(0).all():
         raise ValueError('Every measured prompt requires a matching official baseline')
     per_sample['speedup_vs_official'] = measured / official if higher_is_better else official / measured
+    aggregates = {'speedup_vs_official': ('speedup_vs_official', 'median')}
+    if per_sample['method'].eq('custom_per_head').any():
+        by_split = [*keys, 'n_split']
+        per_head = per_sample[per_sample['method'].eq('custom_per_head')].set_index(by_split)[metric].rename('per_head')
+        per_sample = per_sample.join(per_head, on=by_split)
+        shared = per_sample['method'].eq('custom_split')
+        measured, per_head = per_sample.loc[shared, metric], per_sample.loc[shared, 'per_head']
+        if not per_head.gt(0).all():
+            raise ValueError('Every shared-read sample requires a matching per-head sample and split count')
+        per_sample.loc[shared, 'speedup_vs_per_head'] = measured / per_head if higher_is_better else per_head / measured
+        aggregates['speedup_vs_per_head'] = ('speedup_vs_per_head', 'median')
     groups = ['target_seq_len', 'batch_size', 'prefill_batch_size', 'method', 'n_split']
     summary = per_sample.groupby(groups, as_index=False).agg(
         sample_count=('sample_id', 'size'),
         **{f'{metric}_median': (metric, 'median')},
-        speedup_vs_official=('speedup_vs_official', 'median'),
+        **aggregates,
     )
     summary.to_csv(outdir/f'{kind}_summary.csv', index=False)
 
@@ -403,6 +416,8 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
                 prompt_sha256=case['prompt_sha256'], local_q_heads=qkv[0].shape[1],
                 local_kv_heads=qkv[1].shape[1], head_dim=qkv[0].shape[-1], submission_cpu=args.decode_cpu)
     methods = [('custom_split', n) for n in args.splits]
+    if args.compare_per_head:
+        methods.extend(('custom_per_head', n) for n in args.splits)
     work = {(BASELINE, 0): replay_sdpa}
     if args.single_gpu and not args.hf_and_custom_only:
         for method in DECODE_BACKENDS:
@@ -430,7 +445,8 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
     llm_methods = methods + [key for key in work if key[1] == 0]
     work.clear()
     del qkv, oracle, fn, _, replay_sdpa
-    runners = {(method, n): DecodeRunner(model, custom=True, n_split=n) if n else None
+    runners = {(method, n): DecodeRunner(model, custom=True, n_split=n,
+                                        shared_read=method != 'custom_per_head') if n else None
                for method, n in llm_methods}
     for (method, _), runner in runners.items():
         for _ in range(max(int(args.smoke), args.llm_warmup)):
@@ -523,6 +539,7 @@ def main():
                             llm_timing=('CUDA-synchronized wall time' if args.single_gpu else
                                         'max of per-rank synchronized wall times, including NCCL all-reduce'),
                             kernel_version=KERNEL_VERSION,
+                            custom_split_implementation='shared-read for supported D/GQA shapes, per-head otherwise',
                             generation_policy='eager teacher-forced with fixed per-sequence token count',
                             batch_policy='cyclic rotation per length; B=4 reuses one of three articles per batch',
                             prefill_policy='native unless B=4 preflight runs out of memory; then split across requests',

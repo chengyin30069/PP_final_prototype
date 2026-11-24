@@ -118,7 +118,7 @@ def _conv_fake(x,weight,bias,state):
     return torch.empty_like(x),new_state
 
 
-def full_layer_step(hidden,cos,sin,k,v,layer,backend,n_split,k_storage=None,v_storage=None):
+def full_layer_step(hidden,cos,sin,k,v,layer,backend,n_split,k_storage=None,v_storage=None,shared_read=True):
     from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb,repeat_kv
     residual=hidden;x=layer.input_layernorm(hidden);attn=layer.self_attn
     shape=x.shape[:-1];heads_shape=(*shape,-1,attn.head_dim)
@@ -136,9 +136,9 @@ def full_layer_step(hidden,cos,sin,k,v,layer,backend,n_split,k_storage=None,v_st
         v=append_reserved_kv(v,new_v,v_storage)
     if backend=='custom':
         if k_storage is not None and attn.head_dim==256:
-            out=decode(q.contiguous(),k,v,n_split)
+            out=decode(q.contiguous(),k,v,n_split,shared_read)
         else:
-            out=decode(q.contiguous(),k.contiguous(),v.contiguous(),n_split)
+            out=decode(q.contiguous(),k.contiguous(),v.contiguous(),n_split,shared_read)
     else:out=F.scaled_dot_product_attention(q,repeat_kv(k,attn.num_key_value_groups),repeat_kv(v,attn.num_key_value_groups),dropout_p=0.0,is_causal=False)
     out=out.transpose(1,2).reshape(*shape,-1).contiguous()*torch.sigmoid(gate)
     hidden=residual+attn.o_proj(out)
@@ -170,10 +170,11 @@ def linear_layer_step(hidden,conv_state,recurrent_state,layer):
 
 
 class Qwen35DecodeRunner:
-    def __init__(self,model,custom=False,compiled=False,n_split=16):
+    def __init__(self,model,custom=False,compiled=False,n_split=16,*,shared_read=True):
         from .llm import output_step
         configure_recurrent_decode(model)
         self.model=model;self.backend='custom' if custom else 'sdpa';self.n_split=n_split
+        self.shared_read=shared_read
         self.compiled=compiled;self.tracker=CompileTracker(inductor_options=dict(layout_optimization=False))
         self.layer_fn=self.tracker.wrap(full_layer_step) if compiled else full_layer_step
         self.linear_fn=self.tracker.wrap(linear_layer_step) if compiled else linear_layer_step
@@ -187,7 +188,7 @@ class Qwen35DecodeRunner:
             if layer.layer_type=='full_attention':
                 buffers=cache.storage_for_update(i,token.shape[1]) if reserved else (None,None)
                 hidden,k,v=self.layer_fn(hidden,cos,sin,cache.key_cache[i],cache.value_cache[i],layer,
-                                         self.backend,self.n_split,*buffers)
+                                         self.backend,self.n_split,*buffers,self.shared_read)
                 cache.key_cache[i],cache.value_cache[i]=k,v
             else:
                 hidden,conv,recurrent=self.linear_fn(hidden,cache.conv_states[i],cache.recurrent_states[i],layer)

@@ -9,21 +9,27 @@ manifest_dir=
 outdir=
 smoke=false
 single_gpu=false
+decode_cpu=
 while (($#)); do
   case "$1" in
-    --manifest-dir|--outdir)
+    --manifest-dir|--outdir|--decode-cpu)
       if (($# < 2)); then
-        echo "$1 requires a directory" >&2
+        echo "$1 requires a value" >&2
         exit 2
       fi
-      if [[ "$1" == --manifest-dir ]]; then manifest_dir=$2; else outdir=$2; fi
+      case "$1" in
+        --manifest-dir) manifest_dir=$2 ;;
+        --outdir) outdir=$2 ;;
+        --decode-cpu) decode_cpu=$2 ;;
+      esac
       shift 2
       ;;
     --smoke) smoke=true; shift ;;
     --single-gpu) single_gpu=true; shift ;;
+    --) shift; break ;;
     -h|--help)
       cat <<'HELP'
-Usage: bash scripts/run_tp_split_sweep.sh [--manifest-dir DIR] [--outdir DIR] [--smoke]
+Usage: bash scripts/run_tp_split_sweep.sh [--manifest-dir DIR] [--outdir DIR] [--smoke] [-- BENCHMARK_ARGS]
 DIR (manifest) contains qwen25_longbench.jsonl, qwen35_longbench.jsonl and llama32_longbench.jsonl.
 Without --manifest-dir, prepare a fresh manifest for each model.
 Select a pair of GPUs with CUDA_VISIBLE_DEVICES (default 0,1).
@@ -34,6 +40,10 @@ HELP
   esac
 done
 
+if [[ -n "$decode_cpu" && "$single_gpu" != true ]]; then
+  echo '--decode-cpu requires single-GPU mode' >&2
+  exit 2
+fi
 if [[ "$smoke" == true && -n "$manifest_dir" ]]; then
   echo '--smoke uses generated inputs and cannot be combined with --manifest-dir' >&2
   exit 2
@@ -85,6 +95,13 @@ else
   mkdir "$outdir"
 fi
 echo "Results: $outdir"
+if [[ "$single_gpu" == true ]] && command -v nvidia-smi >/dev/null 2>&1; then
+  nvidia-smi -i "$CUDA_VISIBLE_DEVICES" --format=csv -lms 1000 \
+    --query-gpu=timestamp,pstate,temperature.gpu,utilization.gpu,clocks.sm,clocks.mem,power.draw \
+    > "$outdir/gpu_telemetry.csv" 2> "$outdir/gpu_telemetry.log" &
+  monitor_pid=$!
+  trap 'if kill "$monitor_pid" 2>/dev/null; then wait "$monitor_pid" 2>/dev/null || true; fi' EXIT
+fi
 
 lengths=(128 256 512 1024 2048 4096 8192 16384 32768 65536)
 samples=(--samples 3 --long-samples 3 --samples-64k 3)
@@ -108,12 +125,14 @@ for model in qwen25 qwen35 llama32; do
   fi
 
   if [[ "$single_gpu" == true ]]; then
-    launch=("$python" benchmarks/bench_tensor_parallel.py --single-gpu --batch-sizes 1 4)
+    launch=("$python" benchmarks/bench_tensor_parallel.py --single-gpu --batch-sizes 1 4 --shuffle-cases)
+    if [[ -n "$decode_cpu" ]]; then launch+=(--decode-cpu "$decode_cpu"); fi
+    if [[ "$model" == qwen35 ]]; then launch+=(--reserve-qwen35-kv); fi
   else
     launch=("$python" -m torch.distributed.run --standalone --nproc-per-node=2 benchmarks/bench_tensor_parallel.py)
   fi
   "${launch[@]}" --model "$model" "${workload[@]}" \
-    --splits 2 4 8 16 32 64 --outdir "$outdir/$model" 2>&1 | tee "$outdir/$model.log"
+    --splits 2 4 8 16 32 64 "$@" --outdir "$outdir/$model" 2>&1 | tee "$outdir/$model.log"
 done
 
 .venv/bin/python scripts/plot_tensor_parallel.py "$outdir/qwen25" "$outdir/qwen35" "$outdir/llama32" \
