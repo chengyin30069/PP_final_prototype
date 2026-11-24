@@ -1,0 +1,80 @@
+# 共用讀取 kernel（GQA shared-read）
+
+**狀態：** 原型，還沒接進 `flashdecoding/`，main 的程式完全沒改。B=1 已跑完，B=4 的完整版還在跑，跑完會更新這個 branch。
+
+## 改了什麼
+
+Qwen2.5 有 12 個 query head、2 個 KV head，所以 6 個 query head 共用同一份 KV（Llama-3.2 是 4 個）。
+main 的 kernel 讓每個 query head 各讀一次，同一份 KV 被讀 6 次。
+這個 kernel 讓一個 thread block 同時算這 6 個 head，KV 只讀一次。切 N 段再 merge 的做法沒有變，merge 直接用 `csrc/attention_merge.cu`。
+
+做法參考 [FlashInfer](https://arxiv.org/abs/2501.01005) 附錄 A 的 Head Group Fusion，想法不是我們原創。
+
+## 結果（tokens/s，RTX 5070 Ti）
+
+HF、main、新 kernel 在同一輪量，用的是沒改過的 `benchmarks/bench_tensor_parallel.py`。3 篇文章 × 3 次取中位數，兩邊各取試過的 N 裡最快的。
+
+| 模型 | B | 長度 | HF 預設 | main 的 kernel | 新 kernel | 新 ÷ main | 備註 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Qwen2.5 | 1 | 8K | 57.4 | 74.1（N=128） | 77.2（N=256） | 1.04 倍 | 範圍重疊，不能算有差 |
+| Qwen2.5 | 1 | 16K | 47.1 | 59.9（N=128） | 76.0（N=256） | 1.27 倍 | 範圍重疊，不能算有差 |
+| Qwen2.5 | 1 | 32K | 39.1 | 55.0（N=128） | 64.4（N=256） | 1.17 倍 | 範圍重疊，不能算有差 |
+| Qwen2.5 | 1 | 64K | 23.1 | 40.0（N=128） | 49.1（N=256） | 1.23 倍 |  |
+| Llama-3.2 | 1 | 8K | 88.9 | 111.1（N=64） | 113.6（N=64） | 1.02 倍 | 範圍重疊，不能算有差 |
+| Llama-3.2 | 1 | 16K | 79.0 | 92.4（N=128） | 100.9（N=64） | 1.09 倍 | 範圍重疊，不能算有差 |
+| Llama-3.2 | 1 | 32K | 51.0 | 63.5（N=128） | 86.4（N=64） | 1.36 倍 |  |
+| Llama-3.2 | 1 | 64K | 28.8 | 36.4（N=128） | 65.0（N=256） | 1.79 倍 |  |
+| Qwen2.5 | 4＊ | 8K | 147.1 | 207.0（N=128） | 221.3（N=64） | 1.07 倍 | 範圍重疊，不能算有差 |
+| Qwen2.5 | 4＊ | 16K | 87.8 | 170.1（N=128） | 212.1（N=64） | 1.25 倍 |  |
+| Qwen2.5 | 4＊ | 32K | 49.5 | 95.4（N=128） | 152.2（N=64） | 1.60 倍 |  |
+| Llama-3.2 | 4＊ | 8K | 187.3 | 243.4（N=64） | 339.8（N=32） | 1.40 倍 |  |
+| Llama-3.2 | 4＊ | 16K | 107.6 | 141.2（N=64） | 244.9（N=64） | 1.73 倍 |  |
+| Llama-3.2 | 4＊ | 32K | 58.2 | 80.3（N=128） | 151.9（N=64） | 1.89 倍 |  |
+
+＊B=4 是先前的結果：1 篇文章、3 次，而且那時新 kernel 還沒加輸入檢查，完整版跑完會換掉。
+
+B=1 在 8K 以下沒有看到差別，數字在 `results/`。
+
+## 圖
+
+`figures/3–6` 用我們的 `plot_tensor_parallel.py` 格式，粉紅色是新 kernel。粉紅色和其他線是不同輪量的，短 context 的線會上下跳，倍數請看上面同一輪的表。
+
+![summary](figures/1_summary.png)
+![time per token](figures/2_time_per_token.png)
+![qwen b1](figures/3_qwen25_B1_team_format.png)
+![llama b1](figures/4_llama32_B1_team_format.png)
+![qwen b4](figures/5_qwen25_B4_team_format.png)
+![llama b4](figures/6_llama32_B4_team_format.png)
+
+## 檔案
+
+| 檔案 | 內容 |
+|---|---|
+| `gqa.cu` | 新 kernel |
+| `bind.cpp`、`proto.py` | 編譯與 Python 介面 |
+| `check.py` | 正確性測試，對照 FP64 |
+| `full_sweep.py` | 包住 `bench_tensor_parallel.py`，讓 `--splits` 可以選新 kernel |
+| `results/` | 每次量測的 CSV |
+
+## 怎麼跑（在 repo 根目錄）
+
+```bash
+python experiments/shared_read_kernel/check.py
+
+CUDA_VISIBLE_DEVICES=0 python experiments/shared_read_kernel/full_sweep.py --single-gpu --batch-sizes 1 --model qwen25 \
+  --manifest <manifest 目錄>/qwen25_longbench.jsonl \
+  --seq-lens 128 256 512 1024 2048 4096 8192 16384 32768 65536 \
+  --samples 3 --long-samples 3 --samples-64k 3 --trials 3 \
+  --splits 64 128 1064 1256 --outdir results/runs/shared_read_qwen25_b1
+```
+
+`--splits` 小於 1000 是 main 的 kernel；1000 以上是新 kernel，N 等於數字減 1000（1256 就是 N=256）。
+
+## 限制
+
+- 只在 RTX 5070 Ti 測過，T4、3090 Ti、4090 還沒跑。
+- 只支援 head 維度 64 和 128，Qwen3.5 還不能用。
+- 64K、B=4 在 16 GB 顯存會 OOM。
+- 正確性：1,350 組隨機輸入對照 FP64，最大相對誤差 2.6e-4。真實模型 2K、8K、32K 各生成 64 個 token，選的字和 HF 全部一樣。
+- PyTorch 內建的 Flash SDPA 如果把共用 head 摺在一起算，kernel 比這個快 1.5–1.8 倍（T4 不能用）。
+- 這裡的 `proto.py`、`check.py` 只改了路徑，`full_sweep.py` 把顯存上限改成選用。改完後還沒重新編譯測試，因為 GPU 還在跑 B=4，跑完會補測。
