@@ -106,7 +106,7 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/run_single_gpu_sweep.sh \
 
 ### Shared-read GQA 配對量測
 
-Split-KV 在三個模型的 GQA 形狀下，讓同一個 CTA 共用 K/V 載入，並為每個 query head 保留獨立的 softmax 狀態。`--compare-per-head` 會在同一輪量測逐 head 與 shared-read，兩邊各用相同的 N。`speedup_vs_per_head` 與 `shared_read_vs_per_head.png` 都由同一 prompt 的配對結果計算。
+Shared-read 在三個模型的 GQA 形狀下，讓同一個 CTA 共用 K/V 載入，並為每個 query head 保留獨立的 softmax 狀態。Split-KV 預設使用逐 head。`--compare-per-head` 開啟 shared-read，並在同一輪量測同 N 的逐 head 對照。`speedup_vs_per_head` 與 `shared_read_vs_per_head.png` 都由同一 prompt 的配對結果計算。
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 bash scripts/run_single_gpu_sweep.sh \

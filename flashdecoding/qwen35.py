@@ -118,7 +118,7 @@ def _conv_fake(x,weight,bias,state):
     return torch.empty_like(x),new_state
 
 
-def full_layer_step(hidden,cos,sin,k,v,layer,backend,n_split,k_storage=None,v_storage=None,shared_read=True):
+def full_layer_step(hidden,cos,sin,k,v,layer,backend,n_split,k_storage=None,v_storage=None,shared_read=False):
     from transformers.models.qwen3_5.modeling_qwen3_5 import apply_rotary_pos_emb,repeat_kv
     residual=hidden;x=layer.input_layernorm(hidden);attn=layer.self_attn
     shape=x.shape[:-1];heads_shape=(*shape,-1,attn.head_dim)
@@ -170,7 +170,7 @@ def linear_layer_step(hidden,conv_state,recurrent_state,layer):
 
 
 class Qwen35DecodeRunner:
-    def __init__(self,model,custom=False,compiled=False,n_split=16,*,shared_read=True):
+    def __init__(self,model,custom=False,compiled=False,n_split=16,*,shared_read=False):
         from .llm import output_step
         configure_recurrent_decode(model)
         self.model=model;self.backend='custom' if custom else 'sdpa';self.n_split=n_split

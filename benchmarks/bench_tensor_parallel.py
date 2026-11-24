@@ -426,7 +426,7 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
             work[method, 0] = partial(replay_sdpa, partial(select_decode_attention, method))
     oracle = attention_reference(*qkv) if args.smoke else None
     for method, n in methods:
-        fn, _ = make_method(method, *qkv, n)
+        fn, _ = make_method(method, *qkv, n, shared_read=args.compare_per_head and method == 'custom_split')
         work[method, n] = fn
     order = random.Random(42)
     with submission_affinity(args.decode_cpu):
@@ -446,7 +446,7 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
     work.clear()
     del qkv, oracle, fn, _, replay_sdpa
     runners = {(method, n): DecodeRunner(model, custom=True, n_split=n,
-                                        shared_read=method != 'custom_per_head') if n else None
+                                        shared_read=args.compare_per_head and method == 'custom_split') if n else None
                for method, n in llm_methods}
     for (method, _), runner in runners.items():
         for _ in range(max(int(args.smoke), args.llm_warmup)):
@@ -539,7 +539,8 @@ def main():
                             llm_timing=('CUDA-synchronized wall time' if args.single_gpu else
                                         'max of per-rank synchronized wall times, including NCCL all-reduce'),
                             kernel_version=KERNEL_VERSION,
-                            custom_split_implementation='shared-read for supported D/GQA shapes, per-head otherwise',
+                            custom_split_implementation=('shared-read for supported D/GQA shapes, per-head otherwise'
+                                                         if args.compare_per_head else 'per-head'),
                             generation_policy='eager teacher-forced with fixed per-sequence token count',
                             batch_policy='cyclic rotation per length; B=4 reuses one of three articles per batch',
                             prefill_policy='native unless B=4 preflight runs out of memory; then split across requests',

@@ -17,9 +17,8 @@ class Shared(GQA):
 
 
 Old = api.Workspace
-def new(q, k, v, n, *, shared_read=True):
-    # Preserve the prototype's original encoding after the integrated kernel
-    # became the default for ordinary split counts.
+def new(q, k, v, n, *, shared_read=False):
+    # Preserve the prototype's original split-count encoding.
     return Shared(q, k, v, n - 1000) if n >= 1000 else Old(q, k, v, n, shared_read=False)
 
 

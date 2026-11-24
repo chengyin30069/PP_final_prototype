@@ -40,7 +40,7 @@ def validate(q, k, v, n_split):
 
 class Workspace:
     """Internal reusable storage for CUDA Event steady-state measurements."""
-    def __init__(self, q, k, v, n_split, *, shared_read=True):
+    def __init__(self, q, k, v, n_split, *, shared_read=False):
         self.n = validate(q, k, v, n_split)
         self.q, self.k, self.v = q, k, v
         self.out = torch.empty_like(q)

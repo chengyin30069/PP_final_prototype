@@ -25,7 +25,7 @@ def generation_position_policy(config, context, steps, allow_extension=False):
                 position_limit_policy='native_default_rope_extrapolation' if excess else 'within_native_limit')
 
 
-def layer_step(hidden,cos,sin,k,v,layer,backend,n_split,shared_read=True):
+def layer_step(hidden,cos,sin,k,v,layer,backend,n_split,shared_read=False):
     residual=hidden
     x=layer.input_layernorm(hidden)
     attn=layer.self_attn
@@ -53,13 +53,13 @@ def output_step(hidden,norm,lm_head):
 
 
 class DecodeRunner:
-    def __new__(cls,model,custom=False,compiled=False,n_split=16,*,shared_read=True):
+    def __new__(cls,model,custom=False,compiled=False,n_split=16,*,shared_read=False):
         if model.config.model_type=='qwen3_5_text':
             from .qwen35 import Qwen35DecodeRunner
             return Qwen35DecodeRunner(model,custom,compiled,n_split,shared_read=shared_read)
         return super().__new__(cls)
 
-    def __init__(self,model,custom=False,compiled=False,n_split=16,*,shared_read=True):
+    def __init__(self,model,custom=False,compiled=False,n_split=16,*,shared_read=False):
         if model.config.model_type not in ['qwen2','llama'] or getattr(model.config,'use_sliding_window',False):
             raise ValueError('Only full-attention Qwen2/Qwen2.5 and Llama supported')
         self.model=model

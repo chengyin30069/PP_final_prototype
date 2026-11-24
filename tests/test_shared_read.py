@@ -20,7 +20,7 @@ def test_shared_read_matches_per_head_and_reference(heads, batch, length, splits
             v = torch.randn(batch, hkv, length+7, dim, device='cuda', dtype=torch.float16)[:, :, :length]
         else:
             k, v = (torch.randn(batch, hkv, length, dim, device='cuda', dtype=torch.float16) for _ in range(2))
-        shared = Workspace(q, k, v, splits)
+        shared = Workspace(q, k, v, splits, shared_read=True)
         per_head = Workspace(q, k, v, splits, shared_read=False)
         expected = attention_reference(q, k, v)
         for ws in (shared, per_head):

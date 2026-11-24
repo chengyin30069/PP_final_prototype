@@ -65,14 +65,14 @@ def check_pair(length, splits, shape, kind):
     stream.synchronize()
 
 
-def test_compiled_d256_dispatches_specialized_kernel():
+def test_compiled_d256_dispatches_shared_read_kernel():
     from flashdecoding.compile import CompileTracker
-    from flashdecoding.ops import call_count
+    from flashdecoding.ops import call_count, decode
 
     q = torch.randn(1, 8, 1, 256, device='cuda', dtype=torch.float16)
     kv = torch.randn(1, 2, 131, 256, device='cuda', dtype=torch.float16)
     tracker = CompileTracker()
-    forward = tracker.wrap(lambda q, kv: flash_decode(q, kv, kv, 7))
+    forward = tracker.wrap(lambda q, kv: decode(q, kv, kv, 7, shared_read=True))
     expected = attention_reference(q, kv, kv)
     forward(q, kv)
     before = call_count()

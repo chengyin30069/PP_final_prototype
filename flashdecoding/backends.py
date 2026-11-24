@@ -73,14 +73,14 @@ def forced_sdpa(q,k,v,kind):
                                              dropout_p=0.0,is_causal=False)
 
 
-def make_method(method,q,k,v,n_split):
+def make_method(method,q,k,v,n_split,*,shared_read=False):
     if method=='flashattention2':
         capability = torch.cuda.get_device_capability(q.device)
         if capability < (8, 0):
             raise NotImplementedError('Official FlashAttention-2 requires compute capability >= 8.0')
         raise NotImplementedError('Official FlashAttention-2 baseline is not configured; eager and forced SDPA baselines are available')
     if method.startswith('custom_'):
-        ws=Workspace(q,k,v,1 if method=='custom_unsplit' else n_split,shared_read=method!='custom_per_head')
+        ws=Workspace(q,k,v,1 if method=='custom_unsplit' else n_split,shared_read=shared_read)
         return ws.run,ws
     if method=='eager_fp16':
         return lambda:eager_attention(q,k,v),None
