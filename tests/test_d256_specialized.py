@@ -21,6 +21,17 @@ def test_d256_stress(shape, kind):
         check_pair(33 if n == 128 else 129, n, shape, kind)
 
 
+@pytest.mark.parametrize('splits', [1, 7, 64, 129])
+@torch.inference_mode()
+def test_d256_decode_with_reserved_kv(splits):
+    rng = torch.Generator(device='cuda').manual_seed(42)
+    q = torch.randn((4, 8, 1, 256), device='cuda', dtype=torch.float16, generator=rng)
+    k = torch.randn((4, 2, 4224, 256), device='cuda', dtype=torch.float16, generator=rng)[:, :, :4096]
+    v = torch.randn((4, 2, 4225, 256), device='cuda', dtype=torch.float16, generator=rng)[:, :, 1:4097]
+    assert not k.is_contiguous() and not v.is_contiguous()
+    compare_to_oracle(flash_decode(q, k, v, splits), attention_reference(q, k, v))
+
+
 def check_pair(length, splits, shape, kind):
     b, hq, hkv = shape
     stream = torch.cuda.Stream()

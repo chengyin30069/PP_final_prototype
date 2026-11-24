@@ -88,7 +88,8 @@ __global__ void attention_kernel(const half* q, const half* k, const half* v,
 template<bool Split>
 __global__ void attention_kernel_d256(const half* q, const half* k, const half* v,
                                  half* out, float* ms, float* ls, float* ps,
-                                 int Hq, int Hkv, int S, int N) {
+                                 int Hq, int Hkv, int S, int N,
+                                 int64_t kb, int64_t kh_stride, int64_t vb, int64_t vh_stride) {
     constexpr int D = 256;
     int h = blockIdx.x % Hq, b = blockIdx.x / Hq;
     int split = blockIdx.y + blockIdx.z * gridDim.y;
@@ -99,7 +100,8 @@ __global__ void attention_kernel_d256(const half* q, const half* k, const half* 
     int64_t begin = (int64_t)S * split / N;
     int64_t end = (int64_t)S * (split + 1) / N;
     int64_t qo = ((int64_t)b * Hq + h) * D;
-    int64_t ko = ((int64_t)b * Hkv + kh) * S * D;
+    int64_t ko = b * kb + kh * kh_stride;
+    int64_t vo = b * vb + kh * vh_stride;
     float qr[D / 32];
     #pragma unroll
     for (int d=0; d<D/32; ++d) qr[d] = __half2float(q[qo + lane + 32*d]);
@@ -144,7 +146,7 @@ __global__ void attention_kernel_d256(const half* q, const half* k, const half* 
         acc_lo *= state[2];
         acc_hi *= state[2];
         for (int j=0; j<32 && base+j<end; ++j) {
-            const auto offset = ko + (base+j)*D + t;
+            const auto offset = vo + (base+j)*D + t;
             const float w = weights[j];
             acc_lo += w * __half2float(v[offset]);
             acc_hi += w * __half2float(v[offset+128]);

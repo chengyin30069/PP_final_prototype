@@ -89,3 +89,50 @@ def test_microbatched_prefill_preserves_four_independent_requests():
     hidden, actual = DecodeRunner(m, custom=True, n_split=7).step(
         ids[:, -1:], split, torch.full((4, 1), 31, device='cuda'))
     torch.testing.assert_close(actual, expected, atol=.02, rtol=.02)
+
+
+@pytest.mark.parametrize('with_state', [False, True])
+@torch.inference_mode()
+def test_device_recurrence_matches_upstream(with_state):
+    from flashdecoding.qwen35 import recurrent_delta_decode
+
+    rng = torch.Generator(device='cuda').manual_seed(42)
+    q, k, v = [torch.randn((4, 1, 16, 128), device='cuda', dtype=torch.float16,
+                            generator=rng) for _ in range(3)]
+    g = -torch.rand((4, 1, 16), device='cuda', generator=rng)
+    beta = torch.rand((4, 1, 16), device='cuda', dtype=torch.float16, generator=rng)
+    state = torch.randn((4, 16, 128, 128), device='cuda', generator=rng) if with_state else None
+    expected = hf.torch_recurrent_gated_delta_rule(q, k, v, g, beta, state, True, True)
+    actual = recurrent_delta_decode(q, k, v, g, beta, state, True, True)
+    for actual_tensor, expected_tensor in zip(actual, expected):
+        torch.testing.assert_close(actual_tensor, expected_tensor)
+
+
+@torch.inference_mode()
+def test_reserved_cache_preserves_logits_and_forks():
+    from benchmarks.bench_tensor_parallel import prefill_cache
+
+    m = model()
+    ids = torch.randint(0, m.config.vocab_size, (4, 36), device='cuda')
+    prompt = 32
+    runner = DecodeRunner(m, custom=True, n_split=7)
+    expected_cache = prefill_cache(m, ids[:, :prompt], 2)
+    official_cache = prefill_cache(m, ids[:, :prompt], 2, decode_budget=2)
+    custom_cache = prefill_cache(m, ids[:, :prompt], 2, decode_budget=2)
+    layer = 3
+    original_ptr = custom_cache.key_cache[layer].data_ptr()
+    branch = fork_cache(custom_cache)
+    for i in range(prompt, ids.size(1)):
+        token = ids[:, i:i+1]
+        expected = m(input_ids=token, past_key_values=expected_cache, use_cache=True).logits
+        official = m(input_ids=token, past_key_values=official_cache, use_cache=True).logits
+        _, custom = runner.step(token, custom_cache, torch.full((4, 1), i, device='cuda'))
+        torch.testing.assert_close(official, expected, atol=.02, rtol=.03)
+        torch.testing.assert_close(custom, expected, atol=.02, rtol=.03)
+        assert custom_cache.get_seq_length() == i + 1
+        if i < prompt + 2:
+            assert custom_cache.key_cache[layer].data_ptr() == original_ptr
+    assert branch.get_seq_length() == prompt
+    _, logits = runner.step(ids[:, prompt:prompt+1], branch, torch.full((4, 1), prompt, device='cuda'))
+    assert torch.isfinite(logits).all()
+    assert custom_cache.key_storage[layer] is None

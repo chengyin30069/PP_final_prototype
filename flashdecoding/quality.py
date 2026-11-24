@@ -64,6 +64,9 @@ def fork_cache(cache):
         import copy
         result=copy.copy(cache)
         result.key_cache=list(cache.key_cache);result.value_cache=list(cache.value_cache)
+        if hasattr(cache,'key_storage'):
+            result.key_storage=[None]*len(cache)
+            result.value_storage=[None]*len(cache)
         # DeltaNet mutates convolution state in place; branches must own it.
         result.conv_states=[x.clone() if x is not None else None for x in cache.conv_states]
         result.recurrent_states=[x.clone() if x is not None else None for x in cache.recurrent_states]

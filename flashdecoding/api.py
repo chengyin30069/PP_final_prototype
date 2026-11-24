@@ -26,8 +26,9 @@ def validate(q, k, v, n_split):
         raise ValueError('Q/K/V devices must match')
     if any(x.dtype != torch.float16 for x in (q, k, v)):
         raise ValueError('Q/K/V must be FP16')
-    if any(not x.is_contiguous() for x in (q, k, v)):
-        raise ValueError('Q/K/V must be contiguous')
+    packed_kv_rows = q.shape[-1] == 256 and k.stride()[-2:] == v.stride()[-2:] == (256, 1)
+    if not q.is_contiguous() or not (packed_kv_rows or (k.is_contiguous() and v.is_contiguous())):
+        raise ValueError('Q/K/V must be contiguous, except D=256 KV with packed sequence and head dimensions')
     if any(x.requires_grad for x in (q, k, v)):
         raise ValueError('Inference only; backward is unsupported')
     if q.device.type != 'cuda':
@@ -71,6 +72,7 @@ class Workspace:
 def flash_decode(q, k, v, n_split=1):
     """Compute softmax(QKᵀ/√D)V; inputs contiguous CUDA FP16, Lq=1.
 
+    D=256 also accepts KV views with packed sequence and embedding dimensions.
     Supports GQA, any positive D, S>=1. n_split is clamped to S. No mask,
     projections, RoPE, autograd or implicit attention fallback is performed.
     """

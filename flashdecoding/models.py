@@ -16,16 +16,21 @@ def load_model(model_id,revision,device='cuda',*,force_qwen35_repeated_kv=True):
             key_mapping={r'^model\.language_model\.':'model.'},dtype=torch.float16,attn_implementation='sdpa',output_loading_info=True)
         if info.get('missing_keys') or info.get('mismatched_keys') or info.get('error_msgs'):
             raise RuntimeError(f'Incomplete Qwen3.5 text checkpoint loading: {info}')
+        from .qwen35 import configure_recurrent_decode
+        configure_recurrent_decode(model)
     elif config.model_type in ['qwen2','llama']:
         model=AutoModelForCausalLM.from_pretrained(model_id,revision=revision,torch_dtype=torch.float16,attn_implementation='sdpa')
     else:raise ValueError(f'Unsupported model architecture: {config.model_type}')
     return model.eval().to(device)
 
 
-def new_cache(model,*,force_qwen35_repeated_kv=True):
+def new_cache(model,*,force_qwen35_repeated_kv=True,reserve_qwen35_kv=False):
     if model.config.model_type=='qwen3_5_text':
         if force_qwen35_repeated_kv:
             configure_qwen35_sdpa()
+        if reserve_qwen35_kv:
+            from .qwen35 import Qwen35DecodeCache
+            return Qwen35DecodeCache(model.config)
         from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5DynamicCache
         return Qwen3_5DynamicCache(model.config)
     from transformers.cache_utils import DynamicCache

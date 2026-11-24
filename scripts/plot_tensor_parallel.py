@@ -20,6 +20,7 @@ METHOD_STYLES = {
 }
 SPLIT_COLORS = ['#586478', '#8A4991', '#85632E', '#37937C', '#376BC2', '#D25428']
 SPLIT_MARKERS = ['v', 'P', 'x', 's', '^', 'o']
+DEFAULT_SPLIT_STYLES = (2, 4, 8, 16, 32, 64)
 TIMING_LABELS = {
     'prefill_ms': 'Prefill latency (ms)',
     'ttft_ms': 'Time to first token (ms)',
@@ -32,7 +33,8 @@ def length_label(length):
 
 def plot_metric(ax, data, lengths, metric, ylabel, log_base=None):
     groups = data.groupby(['method', 'n_split'])
-    split_counts = sorted(n for _, n in groups.groups if n > 0)
+    extra_splits = sorted(n for _, n in groups.groups if n > 0 and n not in DEFAULT_SPLIT_STYLES)
+    split_counts = [*DEFAULT_SPLIT_STYLES, *extra_splits]
     for (method, n), rows in sorted(groups, key=lambda group: (group[0][1] == 0, group[0][1], group[0][0])):
         if n:
             i = split_counts.index(n)
@@ -151,26 +153,28 @@ def plot_batch(backend, llm, raw, lengths, title, figures, tp_size, batch):
     return paths
 
 
-def plot_overview(run_dirs, path):
+def plot_overview(run_dirs, path, reused_runs=()):
     runs = []
     for run_dir in run_dirs:
         metadata, lengths = run_details(run_dir)
         summary = pd.read_csv(run_dir / 'llm_summary.csv')
         if 'batch_size' not in summary:
             summary = summary.assign(batch_size=1)
-        runs.append((metadata, lengths, summary))
-    batches = sorted({b for _, _, summary in runs for b in summary.batch_size})
+        runs.append((run_dir.name, metadata, lengths, summary))
+    all_lengths = sorted({length for _, _, lengths, _ in runs for length in lengths})
+    batches = sorted({b for _, _, _, summary in runs for b in summary.batch_size})
     fig, axes = plt.subplots(len(batches), len(runs), figsize=(5.5 * len(runs), 4.1 * len(batches)),
                              layout='constrained', squeeze=False, sharey='row')
     for row, batch in zip(axes, batches):
-        for ax, (metadata, lengths, summary) in zip(row, runs):
+        for ax, (name, metadata, _, summary) in zip(row, runs):
             data = summary[summary.batch_size.eq(batch)]
             if data.empty:
                 ax.set_visible(False)
                 continue
-            plot_metric(ax, data, lengths, 'tokens_per_second_median', 'Aggregate decode TPS')
+            plot_metric(ax, data, all_lengths, 'tokens_per_second_median', 'Aggregate decode TPS')
             mode = 'Single GPU' if metadata['tp_size'] == 1 else f"TP={metadata['tp_size']}"
-            ax.set_title(f"{metadata['model_id'].split('/')[-1]}  |  {mode}  |  B={batch}")
+            suffix = '  |  Reused data' if name in reused_runs else ''
+            ax.set_title(f"{metadata['model_id'].split('/')[-1]}  |  {mode}  |  B={batch}{suffix}")
         first = next((ax for ax in row if ax.get_visible()), None)
         if first is not None:
             first.legend(fontsize=8, ncols=3)
@@ -182,12 +186,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('run_dirs', nargs='+', type=Path, help='run folders containing the CSVs and run.json')
     parser.add_argument('--overview', type=Path, help='optional output PNG comparing model throughput')
+    parser.add_argument('--reused-runs', nargs='+', default=[], help='directory names to label as reused in the overview')
     args = parser.parse_args()
     for run_dir in args.run_dirs:
         for path in plot_run(run_dir):
             print(path)
     if args.overview:
-        print(plot_overview(args.run_dirs, args.overview))
+        print(plot_overview(args.run_dirs, args.overview, args.reused_runs))
 
 
 if __name__ == '__main__':

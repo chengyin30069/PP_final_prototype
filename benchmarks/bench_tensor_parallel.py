@@ -48,6 +48,8 @@ def arguments():
     parser.add_argument('--kernel-warmup', type=int, default=10)
     parser.add_argument('--kernel-repeats', type=int, default=50)
     parser.add_argument('--llm-warmup', type=int, default=1)
+    parser.add_argument('--shuffle-cases', action='store_true', help='interleave prompt lengths and batch sizes in a fixed random order')
+    parser.add_argument('--reserve-qwen35-kv', action='store_true', help='reserve the decode KV budget after prefill for all Qwen3.5 methods')
     parser.add_argument('--profile-ranks', action='store_true',
                         help='trace up to four custom decode tokens per GPU on the first prompt, outside benchmark timing')
     parser.add_argument('--allow-position-extension', action=argparse.BooleanOptionalAction, default=None)
@@ -68,6 +70,8 @@ def arguments():
         parser.error('invalid benchmark counts')
     if args.seq_lens is not None and min(args.seq_lens) < 2:
         parser.error('context lengths must be at least 2 tokens')
+    if args.reserve_qwen35_kv and (args.model != 'qwen35' or not args.single_gpu):
+        parser.error('--reserve-qwen35-kv requires single-GPU Qwen3.5')
     if args.outdir.exists():
         parser.error('--outdir must be new')
     if args.single_gpu:
@@ -138,36 +142,38 @@ def batch_workload(cases, sizes):
                 yield [cohort[(index + offset) % len(cohort)] for offset in range(size)]
 
 
-def prefill_cache(model, ids, prefill_batch_size=None):
+def prefill_cache(model, ids, prefill_batch_size=None, decode_budget=0):
     def native(batch):
-        cache = new_cache(model, force_qwen35_repeated_kv=False)
+        cache = new_cache(model, force_qwen35_repeated_kv=False, reserve_qwen35_kv=bool(decode_budget))
         return model.model(input_ids=batch, past_key_values=cache, use_cache=True,
                            return_dict=True).past_key_values
 
     if prefill_batch_size is None or prefill_batch_size == ids.shape[0]:
-        return native(ids)
-    caches = [native(chunk) for chunk in ids.split(prefill_batch_size)]
-    result = caches[0]
-    # All sequences have equal length. A concatenation along the request
-    # dimension preserves both KV and Qwen3.5's per-request DeltaNet state.
-    attributes = ['key_cache', 'value_cache']
-    if hasattr(result, 'conv_states'):
-        attributes += ['conv_states', 'recurrent_states']
-    for name in attributes:
-        lists = [getattr(cache, name) for cache in caches]
-        for layer, entry in enumerate(lists[0]):
-            if entry is None:
-                continue
-            lists[0][layer] = torch.cat([states[layer] for states in lists], dim=0)
-            for states in lists[1:]:
-                states[layer] = None
+        result = native(ids)
+    else:
+        caches = [native(chunk) for chunk in ids.split(prefill_batch_size)]
+        result = caches[0]
+        # Equal-length requests can be joined along the batch dimension.
+        attributes = ['key_cache', 'value_cache']
+        if hasattr(result, 'conv_states'):
+            attributes += ['conv_states', 'recurrent_states']
+        for name in attributes:
+            lists = [getattr(cache, name) for cache in caches]
+            for layer, entry in enumerate(lists[0]):
+                if entry is None:
+                    continue
+                lists[0][layer] = torch.cat([states[layer] for states in lists], dim=0)
+                for states in lists[1:]:
+                    states[layer] = None
+    if decode_budget:
+        result.reserve_decode(decode_budget)
     return result
 
 
-def select_prefill_batch_size(model, ids):
+def select_prefill_batch_size(model, ids, decode_budget=0):
     for size in (4, 2):
         try:
-            cache = prefill_cache(model, ids, size)
+            cache = prefill_cache(model, ids, size, decode_budget)
             torch.cuda.synchronize()
             del cache
             return size
@@ -238,11 +244,11 @@ def kernel_trial(fn, repeats, device):
 
 
 def generation_trial(model, runner, ids, tokens, positions, measure, collect_logits=False,
-                     method=BASELINE, prefill_batch_size=None):
+                     method=BASELINE, prefill_batch_size=None, decode_budget=0):
     if measure:
         sync_start()
         start = time.perf_counter()
-    cache = prefill_cache(model, ids[:, :-1], prefill_batch_size)
+    cache = prefill_cache(model, ids[:, :-1], prefill_batch_size, decode_budget)
     if measure:
         torch.cuda.synchronize()
         prefill_end = time.perf_counter()
@@ -349,8 +355,9 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
     position_policy = generation_position_policy(model.config, length, args.generated_tokens, args.allow_position_extension)
     ids = torch.tensor([row['token_ids'] for row in cases], device=device)
     prefill_key = (length, batch_size)
+    decode_budget = args.generated_tokens if args.reserve_qwen35_kv else 0
     if prefill_key not in prefill_sizes:
-        prefill_sizes[prefill_key] = select_prefill_batch_size(model, ids[:, :-1]) if batch_size == 4 else 1
+        prefill_sizes[prefill_key] = select_prefill_batch_size(model, ids[:, :-1], decode_budget) if batch_size == 4 else 1
         if prefill_sizes[prefill_key] < batch_size:
             print(f'B={batch_size} S={length}: prefill microbatch {prefill_sizes[prefill_key]}', flush=True)
     prefill_batch_size = prefill_sizes[prefill_key]
@@ -402,7 +409,7 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
         for _ in range(max(int(args.smoke), args.llm_warmup)):
             logits = generation_trial(model, runner, ids, tokens, positions, measure=False,
                                       collect_logits=args.smoke, method=method,
-                                      prefill_batch_size=prefill_batch_size)
+                                      prefill_batch_size=prefill_batch_size, decode_budget=decode_budget)
             if args.smoke:
                 torch.testing.assert_close(logits, reference, atol=.02, rtol=.03)
     reference_tokens = torch.cat(tokens, dim=-1).tolist()
@@ -411,15 +418,16 @@ def run_case(args, model, cases, backend_rows, llm_rows, device, unsharded, pref
         order.shuffle(llm_methods)
         for method, n in llm_methods:
             torch.cuda.reset_peak_memory_stats()
+            started_unix = time.time()
             prefill_ms, decode_ms, ttft_ms, e2e_ms, peak_bytes = generation_trial(
                 model, runners[method, n], ids, tokens, positions, measure=True, method=method,
-                prefill_batch_size=prefill_batch_size)
+                prefill_batch_size=prefill_batch_size, decode_budget=decode_budget)
             llm_rows.append(dict(base, **position_policy, trial=trial, method=method, n_split=n,
                                  effective_n_split=min(n, length), generated_tokens=len(tokens),
                                  reference_tokens_sha256=ref_hash, prefill_ms=prefill_ms, decode_ms=decode_ms,
                                  ttft_ms=ttft_ms, e2e_ms=e2e_ms, tokens_per_second=batch_size*len(tokens)*1000/decode_ms,
                                  tokens_per_second_per_sequence=len(tokens)*1000/decode_ms,
-                                 peak_allocated_bytes=int(peak_bytes)))
+                                 peak_allocated_bytes=int(peak_bytes), started_unix=started_unix))
     if profile_ranks:
         profile_rank_decode(args.outdir, model, runners['custom_split', max(args.splits)], ids, tokens,
                             positions, (base['local_q_heads'], base['local_kv_heads']))
@@ -463,6 +471,12 @@ def main():
                 unsharded = smoke_model(args.model, max_pos).to(device)
         else:
             model = load_model(model_id, revision, 'cpu', force_qwen35_repeated_kv=False)
+        recurrent_rule = None
+        if args.model == 'qwen35':
+            from flashdecoding.qwen35 import configure_recurrent_decode
+            configure_recurrent_decode(model)
+            linear = next(layer.linear_attn for layer in model.model.layers if layer.layer_type == 'linear_attention')
+            recurrent_rule = linear.recurrent_gated_delta_rule.__name__
         if not args.single_gpu:
             model = shard_model(model)
         model = model.to(device)
@@ -484,11 +498,16 @@ def main():
                             generation_policy='eager teacher-forced with fixed per-sequence token count',
                             batch_policy='cyclic rotation per length; B=4 reuses one of three articles per batch',
                             prefill_policy='native unless B=4 preflight runs out of memory; then split across requests',
+                            decode_kv_policy=('reserved at end of prefill; reserve cost included in prefill' if args.reserve_qwen35_kv
+                                              else 'dynamic append'), qwen35_recurrent_rule=recurrent_rule,
+                            cpu_affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else None,
                             tps_definition='aggregate tokens across all batch elements / decode wall time',
                             samples_by_length={length: sum(c['target_seq_len'] == length for c in cases)
                                                for length in sorted({c['target_seq_len'] for c in cases})})
             (args.outdir/'run.json').write_text(json.dumps(metadata, indent=2, default=str)+'\n')
         batches = list(batch_workload(cases, args.batch_sizes))
+        if args.shuffle_cases:
+            random.Random(24).shuffle(batches)
         prefill_sizes = {}
         with torch.inference_mode():
             for i, batch in enumerate(batches, 1):
