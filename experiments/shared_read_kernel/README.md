@@ -6,6 +6,7 @@
 
 - 只看 kernel，比 main 快 4.8–6.4 倍；整個模型的 tokens/s 是 main 的 1.4–2.2 倍。
 - 加上預先配置 KV，整個模型是 main 的 1.4–4.0 倍。
+- 再加上 CUDA Graph，是 main 的 3.2–5.6 倍（main 也一樣加時，2.2–4.1 倍）。
 - 跟 PyTorch 內建 Flash（改寫輸入）比，長 context 差不多（快 1–7%），因為兩邊都已經碰到顯存頻寬。
 
 ## 名稱
@@ -16,6 +17,7 @@
 | **共用讀取 kernel** | 這個資料夾的主角 | `shared_read.cu`、`shared_read_bind.cpp`、`shared_read.py` |
 | 共用讀取初版 | 最早的版本，留著當對照 | `first_version.cu`、`first_version_bind.cpp`、`first_version.py` |
 | 預先配置 KV | 不再每步 `torch.cat`，原地寫入 | `kv_sweep.py`、`mainstride.py` |
+| CUDA Graph | 把一整步錄起來，每個字只送一次指令 | `graph_sweep.py`、`graph_check.py`、`graph_decode_bench.py` |
 | PyTorch 內建 Flash（改寫輸入） | 把共用同一份 KV 的 query head 併成 query 長度，只要一行 reshape | `compare_pytorch.py` |
 
 > 之前的 README 和圖把「共用讀取初版」叫 v1、「共用讀取 kernel」叫 v2，現在全部換成上面的名字，檔名也一起改了。`--splits` 的代碼不變。
@@ -146,6 +148,42 @@ HF、main、初版各取試過的 N 裡最快的，共用讀取 kernel 固定 N=
 
 **採用前要先討論：** `flashdecoding/llm.py` 寫明不用 static cache，`quality.py` 的 `fork_cache` 也假設 KV 不會被原地改。真要用的話，HF 基準也要一起換成預先配置，比較才公平。
 
+## CUDA Graph（把一整步錄起來重播）
+
+預先配置 KV 之後，時間主要花在 CPU 一個一個送指令（GPU 在等）。CUDA Graph 把「產生一個字」的整步（embedding、所有層、lm_head）錄一次，之後每個字只送一次。
+錄好的圖裡不能寫死長度，所以 kernel 改成從 GPU 記憶體讀目前長度 S，KV 變長不用重錄，也不用補空白。PyTorch 內建 Flash 的長度是參數，會寫死在圖裡。
+
+錄製在 benchmark 不計時的暖身階段做；把 prefill 的 KV 抄進固定 buffer 的時間算在內。main 也做了一樣的改法（只改讀 S 的方式）來比；HF 沒有做 Graph。
+
+**還沒比的對手：** transformers 內建的 StaticCache（以及它搭配 `torch.compile`，內部也會用 CUDA Graph）還在量，所以先不要拿這裡的倍數說「贏 HF 的最佳設定」。
+另外這台是 WSL2，送指令可能比原生 Linux 慢，CUDA Graph 在其他機器上的效果要另外測。
+
+| 模型 | B | 長度 | HF cat | main cat | main 預先配置 | main＋預先配置＋Graph | 共用讀取＋預先配置 | 共用讀取＋預先配置＋Graph | ÷ main cat | ÷ main＋Graph | ÷ 沒有 Graph | 備註（範圍） |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Qwen2.5 | 1 | 8K | 53.1 | 78.1 | 65.4 | 136.0（N=64） | 67.5 | 166.0 | 2.12 倍 | 1.22 倍 | 2.46 倍 |  |
+| Qwen2.5 | 1 | 16K | 46.3 | 62.0 | 56.7 | 112.6（N=64） | 71.7 | 157.8 | 2.54 倍 | 1.40 倍 | 2.20 倍 |  |
+| Qwen2.5 | 1 | 32K | 36.9 | 51.0 | 56.4 | 82.8（N=128） | 65.2 | 143.1 | 2.81 倍 | 1.73 倍 | 2.20 倍 |  |
+| Qwen2.5 | 1 | 64K | 21.9 | 38.3 | 44.3 | 55.4（N=64） | 60.6 | 122.2 | 3.19 倍 | 2.21 倍 | 2.02 倍 |  |
+| Llama-3.2 | 1 | 8K | 74.9 | 93.3 | 94.4 | 159.8（N=128） | 107.8 | 233.9 | 2.51 倍 | 1.46 倍 | 2.17 倍 |  |
+| Llama-3.2 | 1 | 16K | 67.6 | 81.4 | 79.5 | 118.8（N=128） | 98.0 | 215.6 | 2.65 倍 | 1.81 倍 | 2.20 倍 |  |
+| Llama-3.2 | 1 | 32K | 48.2 | 59.7 | 66.0 | 78.9（N=128） | 104.9 | 189.4 | 3.17 倍 | 2.40 倍 | 1.81 倍 |  |
+| Llama-3.2 | 1 | 64K | 27.3 | 34.4 | 42.5 | 47.5（N=128） | 90.1 | 151.1 | 4.40 倍 | 3.18 倍 | 1.68 倍 |  |
+| Qwen2.5 | 4 | 8K | 140.8 | 206.9 | 197.1 | 320.7（N=64） | 254.0 | 541.9 | 2.62 倍 | 1.69 倍 | 2.13 倍 |  |
+| Qwen2.5 | 4 | 16K | 86.3 | 154.5 | 171.8 | 217.1（N=64） | 227.1 | 473.6 | 3.07 倍 | 2.18 倍 | 2.09 倍 |  |
+| Llama-3.2 | 4 | 8K | 172.1 | 229.0 | 250.8 | 297.5（N=64） | 339.4 | 716.9 | 3.13 倍 | 2.41 倍 | 2.11 倍 |  |
+| Llama-3.2 | 4 | 16K | 102.0 | 135.2 | 166.5 | 186.9（N=64） | 352.0 | 581.4 | 4.30 倍 | 3.11 倍 | 1.65 倍 |  |
+| Qwen2.5 | 4 | 32K* | 46.9 | 90.2 | 112.3 | 129.0（N=64） | 226.8 | 365.4 | 4.05 倍 | 2.83 倍 | 1.61 倍 |  |
+| Llama-3.2 | 4 | 32K* | 55.5 | 76.7 | 98.8 | 106.2（N=64） | 321.7 | 433.0 | 5.64 倍 | 4.08 倍 | 1.35 倍 |  |
+
+3 篇文章 × 3 次取中位數（tokens/s）。main 取 N=64、128 較快的（B=4 只測 64），共用讀取 kernel 固定 N=64。
+\* B=4 32K：固定 buffer 加上 benchmark 的 prefill 會超過 16 GB，所以用 `graph_decode_bench.py`（計時方式相同，prefill 直接寫進固定 buffer）量 5 次；HF cat 和 main cat 取自先前的完整掃描。
+
+- 長 context（64K B=1、32K B=4）是 main 的 3.2–5.6 倍；main 也加上預先配置和 Graph 時，還是 2.2–4.1 倍，這部分是 kernel 自己的差距。
+- 用了 Graph，每次量測的範圍（最大減最小）中位數從 29% 縮到 4.2%。
+- 正確性：`graph_check.py` 兩個模型、B=1（2K、32K、64K）和 B=4（2K、8K），選的字和 HF 全部一樣，重播第二次也一樣。
+
+![cuda graph](figures/10_cuda_graph.png)
+
 ## 組裡格式的圖
 
 `figures/3–6` 用我們的 `plot_tensor_parallel.py` 格式，粉紅色是共用讀取 kernel。粉紅色和其他線是不同輪量的，倍數請看上面同一輪的表。
@@ -163,6 +201,7 @@ python experiments/shared_read_kernel/llm_check.py <manifest 目錄>      # 真�
 python experiments/shared_read_kernel/bench_kernel.py kernel.csv        # 只量 kernel
 python experiments/shared_read_kernel/compare_pytorch.py pytorch.csv    # 對照 PyTorch 內建 Flash（T4 不能跑）
 python experiments/shared_read_kernel/ablation.py ablation_results      # 拆解實驗和擴展性
+python experiments/shared_read_kernel/graph_check.py <manifest 目錄>    # CUDA Graph 選的字要和 HF 一樣
 
 CUDA_VISIBLE_DEVICES=0 python experiments/shared_read_kernel/full_sweep.py --single-gpu --batch-sizes 1 --model qwen25 \
   --manifest <manifest 目錄>/qwen25_longbench.jsonl \
@@ -173,6 +212,7 @@ CUDA_VISIBLE_DEVICES=0 python experiments/shared_read_kernel/full_sweep.py --sin
 
 `--splits`：小於 1000 是 main；1000–1999 是共用讀取初版（1256 就是 N=256）；2000 以上是共用讀取 kernel（2064 就是 N=64）。
 `kv_sweep.py` 用法相同，另外多了：4000 以上是共用讀取＋預先配置（4064）；5001 是 HF＋預先配置；6000 以上是 main＋預先配置（6064）。
+`graph_sweep.py` 用法也相同，再多：7000 以上是共用讀取＋預先配置＋Graph（7064）；8000 以上是 main＋預先配置＋Graph（8064）。
 
 在程式裡直接用：`from shared_read import shared_read_decode`，K/V 可以是大塊 buffer 的切片 `buf[:, :, :S]`，不用 `.contiguous()`。
 
