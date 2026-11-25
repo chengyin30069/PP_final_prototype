@@ -183,6 +183,7 @@ HF、main、初版各取試過的 N 裡最快的，共用讀取 kernel 固定 N=
 - 正確性：`graph_check.py` 兩個模型、B=1（2K、32K、64K）和 B=4（2K、8K），選的字和 HF 全部一樣，重播第二次也一樣。
 
 ![cuda graph](figures/10_cuda_graph.png)
+![cuda graph lengths](figures/11_cuda_graph_lengths.png)
 
 ## 組裡格式的圖
 
