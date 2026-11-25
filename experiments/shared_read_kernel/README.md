@@ -18,6 +18,8 @@
 | 共用讀取初版 | 最早的版本，留著當對照 | `first_version.cu`、`first_version_bind.cpp`、`first_version.py` |
 | 預先配置 KV | 不再每步 `torch.cat`，原地寫入 | `kv_sweep.py`、`mainstride.py` |
 | CUDA Graph | 把一整步錄起來，每個字只送一次指令 | `graph_sweep.py`、`graph_check.py`、`graph_decode_bench.py` |
+| 自動選 N | 依長度、模型和這張 GPU 選切段數 | `auto_n.py`、`auto_n_eval.py`、`pick_n.py` |
+| HF＋StaticCache | transformers 內建的預先配置，當對照 | `hf_static_bench.py` |
 | PyTorch 內建 Flash（改寫輸入） | 把共用同一份 KV 的 query head 併成 query 長度，只要一行 reshape | `compare_pytorch.py` |
 
 > 之前的 README 和圖把「共用讀取初版」叫 v1、「共用讀取 kernel」叫 v2，現在全部換成上面的名字，檔名也一起改了。`--splits` 的代碼不變。
@@ -155,7 +157,7 @@ HF、main、初版各取試過的 N 裡最快的，共用讀取 kernel 固定 N=
 
 錄製在 benchmark 不計時的暖身階段做；把 prefill 的 KV 抄進固定 buffer 的時間算在內。main 也做了一樣的改法（只改讀 S 的方式）來比；HF 沒有做 Graph。
 
-**還沒比的對手：** transformers 內建的 StaticCache（以及它搭配 `torch.compile`，內部也會用 CUDA Graph）還在量，所以先不要拿這裡的倍數說「贏 HF 的最佳設定」。
+HF 自己的預先配置（StaticCache）和 `torch.compile` 的對照在下面「HF＋StaticCache」一節。
 另外這台是 WSL2，送指令可能比原生 Linux 慢，CUDA Graph 在其他機器上的效果要另外測。
 
 | 模型 | B | 長度 | HF cat | main cat | main 預先配置 | main＋預先配置＋Graph | 共用讀取＋預先配置 | 共用讀取＋預先配置＋Graph | ÷ main cat | ÷ main＋Graph | ÷ 沒有 Graph | 備註（範圍） |
@@ -185,6 +187,93 @@ HF、main、初版各取試過的 N 裡最快的，共用讀取 kernel 固定 N=
 ![cuda graph](figures/10_cuda_graph.png)
 ![cuda graph lengths](figures/11_cuda_graph_lengths.png)
 
+## HF＋StaticCache（transformers 內建的預先配置）
+
+同一個程式輪流量 5 次取中位數（tokens/s，1 篇文章；B=4 為 3 篇輪替）。StaticCache 長度 = context＋320。B=1 和 B=4 8K 的選字都和 HF 預設 100% 相同（`main 預先配置` 有一組 127/128，不在表內）；B=4 32K 只量 StaticCache（其他的在前面的表），沒有比對選字。
+
+| 模型 | B | 長度 | HF cat | HF 預先配置、只送目前長度 | HF StaticCache | StaticCache＋`torch.compile` | main＋預先配置＋Graph | 共用讀取＋預先配置＋Graph |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen2.5 | 1 | 8K | 48.1 | 53.5 | 36.6 | 47.5 | 136.4 | 165.9 |
+| Llama-3.2 | 1 | 8K | 76.5 | 81.7 | 64.4 | 82.9 | 152.1 | 232.6 |
+| Qwen2.5 | 1 | 64K | 22.0 | 23.9 | 6.9 | 6.9 | 55.5 | 121.7 |
+| Llama-3.2 | 1 | 64K | 27.0 | 30.8 | 12.9 | 13.6 | 41.0 | 149.4 |
+| Qwen2.5 | 4 | 8K | 139.2 | 142.6 | 113.7 | 143.3 | 317.2 | 534.0 |
+| Llama-3.2 | 4 | 8K | 178.9 | 199.2 | 170.4 | 203.9 | 310.8 | 732.3 |
+| Qwen2.5 | 4 | 32K | — | — | 37.5 | 41.6 | — | — |
+| Llama-3.2 | 4 | 32K | — | — | 55.6 | 60.7 | — | — |
+
+- 長 context 時 StaticCache 反而更慢，`torch.compile(mode='reduce-overhead')` 也救不回來。
+- 原因（profiler）：StaticCache 要加 mask，PyTorch 就從有切段的 Flash kernel（`flash_fwd_splitkv_kernel`）退回沒有切段的 memory-efficient kernel；Qwen2.5 64K 的 attention 從每步 14 ms 變成 117 ms。
+- **HF 預設其實就是 PyTorch 內建的 Flash-Decoding**，只是要先把共用的 KV 複製成每個 head 一份。
+
+![hf staticcache](figures/13_hf_staticcache.png)
+
+## 自動選 N
+
+對應 proposal 研究問題 5 和 3.5 節。`auto_n.py` 用一個成本模型選 N：
+
+```
+T(S, N) = t0 + smoothmax( W(N) × a × S / N ,  s × S ) + m × N        W(N) = ceil(每段的 block 數 × N / K)
+```
+
+`a`：一個 block 處理一個 token 的時間；`K`：GPU 同時放得下幾個 block，超過就要分 W 波；`s`：碰到顯存頻寬後每個 token 的時間；`m`：多一段的合併成本；`t0`：固定成本。
+啟動時用幾個短測試（S = 256、2048、16384）量這張 GPU 上的實際 kernel，擬合這些參數，之後每個長度只要代公式，所以換 GPU 或模型不用手動重調。
+
+比「每個 N 都試過的最佳值」慢多少，平均（最差）。只看 kernel，3 種模型形狀 × B=1、2、4、8 × 14 種沒拿來校準的長度：
+
+| kernel | 範圍 | 組數 | 自動選 N | 固定 N=16 | 固定 N=64 | 固定 N=128 |
+|---|---|---:|---:|---:|---:|---:|
+| main | 全部 | 168 | 0.5%（19%） | 26.3%（296%） | 14.3%（121%） | 32.2%（280%） |
+| main | 4K 以下 | 84 | 0.5%（19%） | 13.9%（167%） | 26.8%（121%） | 71.1%（280%） |
+| main | 4K 以上 | 84 | 0.4%（4%） | 40.0%（296%） | 3.1%（17%） | 2.2%（14%） |
+| main | 沒調過的 Llama-3.1-8B 形狀 | 56 | 0.3%（6%） | 17.8%（57%） | 14.7%（121%） | 31.4%（280%） |
+| 共用讀取 kernel | 全部 | 168 | 1.7%（30%） | 10.6%（153%） | 16.6%（282%） | 37.6%（563%） |
+| 共用讀取 kernel | 4K 以下 | 84 | 2.5%（30%） | 10.5%（69%） | 34.7%（282%） | 83.3%（563%） |
+| 共用讀取 kernel | 4K 以上 | 84 | 0.9%（5%） | 10.6%（153%） | 1.0%（5%） | 3.4%（12%） |
+| 共用讀取 kernel | 沒調過的 Llama-3.1-8B 形狀 | 56 | 1.2%（21%） | 5.5%（42%） | 15.3%（198%） | 36.0%（416%） |
+
+- 選擇成本：每個（kernel、B、模型形狀）校準一次 143–448 ms，之後每次選 N 約 3–11 µs。
+- main 的 `K` 在 Llama 形狀都擬合出 861 個 block（5070 Ti 有 70 個 SM），所以 N=16 和 N=32 一樣慢：block 變短一半，但要跑兩波。
+- 限制：`W(N)` 這一項是看了第一版在這組測試上的失敗才加的，所以測試組不算完全沒看過；參數沒有對測試組調整。最差的情況都在很短的 context（一次約 10 µs，計時器一格約 2 µs）。只在 RTX 5070 Ti 驗證過，其他 GPU 還沒跑。
+
+![auto n](figures/12_auto_n.png)
+
+## 短 context（128–4K，整個模型）
+
+3 篇文章 × 3 次取中位數（tokens/s）。main `cat` 取 N=16、64 較快的。「自動 N」是 `auto_n.py` 事先選好的 N。
+
+| 模型 | B | 長度 | HF cat | main cat | main＋Graph，N=64 | main＋Graph，自動 N | 共用讀取＋預先配置，N=64 | 共用讀取＋Graph，N=64 | 共用讀取＋Graph，自動 N | ÷ main cat | ÷ main＋Graph（都自動） | 備註 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Qwen2.5 | 1 | 128 | 72 | 65（N=64） | 170 | 173（N=16） | 79 | 174 | 176（N=16） | 2.69 倍 | 1.01 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Qwen2.5 | 1 | 256 | 68 | 64（N=64） | 159 | 161（N=32） | 59 | 164 | 164（N=16） | 2.58 倍 | 1.02 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Qwen2.5 | 1 | 512 | 70 | 66（N=16） | 158 | 159（N=32） | 68 | 163 | 163（N=32） | 2.46 倍 | 1.03 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Qwen2.5 | 1 | 1024 | 66 | 71（N=16） | 158 | 158（N=64） | 77 | 173 | 173（N=32） | 2.45 倍 | 1.09 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Qwen2.5 | 1 | 2048 | 66 | 72（N=64） | 159 | 159（N=64） | 64 | 170 | 170（N=64） | 2.36 倍 | 1.07 倍 | 自動 N 就是 64 |
+| Qwen2.5 | 1 | 4096 | 63 | 79（N=64） | 151 | 151（N=64） | 69 | 169 | 169（N=64） | 2.13 倍 | 1.12 倍 | 自動 N 就是 64 |
+| Llama-3.2 | 1 | 128 | 103 | 101（N=16） | 237 | 244（N=16） | 115 | 246 | 248（N=8） | 2.45 倍 | 1.02 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Llama-3.2 | 1 | 256 | 121 | 125（N=64） | 243 | 250（N=16） | 120 | 253 | 255（N=8） | 2.04 倍 | 1.02 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Llama-3.2 | 1 | 512 | 111 | 111（N=16） | 240 | 246（N=16） | 108 | 252 | 254（N=16） | 2.30 倍 | 1.03 倍 | 自動 N 跟 N=64 重疊 |
+| Llama-3.2 | 1 | 1024 | 118 | 127（N=16） | 235 | 230（N=16） | 113 | 252 | 252（N=16） | 1.99 倍 | 1.10 倍 | 自動 N 跟 N=64 重疊 |
+| Llama-3.2 | 1 | 2048 | 110 | 109（N=16） | 211 | 211（N=64） | 116 | 245 | 248（N=16） | 2.27 倍 | 1.17 倍 | 自動 N 跟 N=64 重疊 |
+| Llama-3.2 | 1 | 4096 | 101 | 102（N=64） | 186 | 190（N=128） | 121 | 242 | 240（N=16） | 2.35 倍 | 1.26 倍 | 自動 N 跟 N=64 重疊 |
+| Qwen2.5 | 4 | 128 | 290 | 293（N=64） | 602 | 644（N=16） | 329 | 645 | 650（N=8） | 2.22 倍 | 1.01 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Qwen2.5 | 4 | 256 | 265 | 288（N=16） | 604 | 633（N=16） | 277 | 642 | 653（N=16） | 2.26 倍 | 1.03 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Qwen2.5 | 4 | 512 | 235 | 324（N=64） | 589 | 614（N=16） | 274 | 641 | 651（N=16） | 2.01 倍 | 1.06 倍 | 自動 N 跟 N=64 重疊 |
+| Qwen2.5 | 4 | 1024 | 225 | 279（N=16） | 559 | 580（N=16） | 263 | 633 | 642（N=16） | 2.30 倍 | 1.11 倍 | 自動 N 跟 N=64 重疊 |
+| Qwen2.5 | 4 | 2048 | 195 | 245（N=16） | 504 | 521（N=16） | 286 | 616 | 628（N=16） | 2.56 倍 | 1.21 倍 |  |
+| Qwen2.5 | 4 | 4096 | 173 | 231（N=64） | 418 | 427（N=16） | 252 | 581 | 591（N=32） | 2.56 倍 | 1.38 倍 | 自動 N 跟 N=64 重疊 |
+| Llama-3.2 | 4 | 128 | 415 | 404（N=16） | 794 | 849（N=4） | 442 | 865 | 912（N=4） | 2.26 倍 | 1.07 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Llama-3.2 | 4 | 256 | 391 | 422（N=16） | 778 | 829（N=16） | 406 | 874 | 911（N=4） | 2.16 倍 | 1.10 倍 | 自動 N 跟 N=64 重疊、共用讀取跟 main＋Graph 重疊 |
+| Llama-3.2 | 4 | 512 | 310 | 346（N=16） | 733 | 771（N=32） | 370 | 858 | 889（N=8） | 2.57 倍 | 1.15 倍 | 自動 N 跟 N=64 重疊 |
+| Llama-3.2 | 4 | 1024 | 365 | 370（N=16） | 678 | 694（N=32） | 453 | 858 | 877（N=8） | 2.37 倍 | 1.26 倍 |  |
+| Llama-3.2 | 4 | 2048 | 287 | 352（N=16） | 555 | 576（N=32） | 398 | 819 | 841（N=8） | 2.39 倍 | 1.46 倍 | 自動 N 跟 N=64 重疊 |
+| Llama-3.2 | 4 | 4096 | 272 | 330（N=16） | 464 | 471（N=32） | 417 | 825 | 843（N=8） | 2.55 倍 | 1.79 倍 | 自動 N 跟 N=64 重疊 |
+
+- 有 CUDA Graph 時，短 context 也是 main `cat` 的約 2 倍以上（2.0–2.7 倍）；但共用讀取跟 main＋Graph 在 512 以下幾乎一樣，因為時間主要不在 attention。
+- 整個模型裡，自動 N 比固定 N=64 快得不多：main 2.6%、共用讀取 1.4%（24 組幾何平均；最多 7% 和 5%，最少 -2% 和 -1%），大多在範圍重疊內。attention 在短 context 佔的時間很小（Amdahl），所以 kernel 差 14–17%，整個模型只差 1–3%。
+
+![all lengths](figures/14_all_lengths.png)
+
 ## 組裡格式的圖
 
 `figures/3–6` 用我們的 `plot_tensor_parallel.py` 格式，粉紅色是共用讀取 kernel。粉紅色和其他線是不同輪量的，倍數請看上面同一輪的表。
@@ -203,6 +292,9 @@ python experiments/shared_read_kernel/bench_kernel.py kernel.csv        # 只量
 python experiments/shared_read_kernel/compare_pytorch.py pytorch.csv    # 對照 PyTorch 內建 Flash（T4 不能跑）
 python experiments/shared_read_kernel/ablation.py ablation_results      # 拆解實驗和擴展性
 python experiments/shared_read_kernel/graph_check.py <manifest 目錄>    # CUDA Graph 選的字要和 HF 一樣
+python experiments/shared_read_kernel/auto_n_eval.py auto_n_results     # 自動選 N 的驗證（換 GPU 就直接跑這個）
+python experiments/shared_read_kernel/pick_n.py 128,1024,8192,65536     # 印出這張 GPU 上各長度會選的 N
+python experiments/shared_read_kernel/hf_static_bench.py <manifest 目錄> hf_static.csv llama32 1 8192 5
 
 CUDA_VISIBLE_DEVICES=0 python experiments/shared_read_kernel/full_sweep.py --single-gpu --batch-sizes 1 --model qwen25 \
   --manifest <manifest 目錄>/qwen25_longbench.jsonl \
