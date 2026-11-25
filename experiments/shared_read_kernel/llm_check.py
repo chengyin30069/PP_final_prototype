@@ -28,7 +28,7 @@ with torch.inference_mode():
                 toks.append(tok); s = m.lm_head(m.model(input_ids=tok, past_key_values=c, use_cache=True).last_hidden_state)
                 ref.append(s[:, -1].float().cpu()); tok = s[:, -1].argmax(-1, keepdim=True)
             del c; torch.cuda.empty_cache(); ref = torch.stack(ref).double(); out = {}
-            for name, n in (('v2 cat', 2064), ('v2 pre', 4064), ('HF pre', 5001), ('main pre', 6064)):
+            for name, n in (('shared-read cat', 2064), ('shared-read prealloc', 4064), ('HF prealloc', 5001), ('main prealloc', 6064)):
                 r = DecodeRunner(m, custom=True, n_split=n); c = prefill(m, ids[:, :-1]); got = []
                 for t, p in zip(toks, pos): got.append(r.step(t, c, p)[1][:, -1].float().cpu())
                 ok = c.get_seq_length() == S - 1 + T

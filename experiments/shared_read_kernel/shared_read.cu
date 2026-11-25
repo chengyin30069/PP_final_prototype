@@ -1,5 +1,5 @@
-// Shared-read kernel v2. Same Stage-1 outputs as gqa.cu / attention_split, so the same merge works.
-// v1 loads 2 bytes per thread and needs 3 block-wide barriers per 32 tokens. v2:
+// Shared-read kernel. Same Stage-1 outputs as first_version.cu / attention_split, so the same merge works.
+// The first version loads 2 bytes per thread and needs 3 block-wide barriers per 32 tokens. Here:
 //  - every lane loads 8 bytes (4 dims) of K and V, R token rows at a time, so a warp keeps kilobytes of loads in flight;
 //  - each lane group (one token row wide) runs its own online softmax, so the token loop has no block-wide barrier;
 //  - R dot products are reduced inside the group by recursive halving / doubling (reduce-scatter + allgather).
@@ -42,7 +42,7 @@ __device__ __forceinline__ void all_gather(float e,float* w,int lane){
 }
 
 template<int D,int G,int R>
-__global__ void gqa2_split_kernel(const half* __restrict__ q,const half* __restrict__ k,const half* __restrict__ v,
+__global__ void shared_read_split_kernel(const half* __restrict__ q,const half* __restrict__ k,const half* __restrict__ v,
                                   float* __restrict__ ms,float* __restrict__ ls,float* __restrict__ ps,
                                   int Hkv,int S,int N,int64_t kb,int64_t kh,int64_t vb,int64_t vh){
     constexpr int L=D/4, GR=128/L;                       // lanes per token row, independent groups per block
@@ -135,7 +135,7 @@ __global__ void gqa2_split_kernel(const half* __restrict__ q,const half* __restr
 
 constexpr int MERGE_MAX=1024;
 template<int D>
-__global__ void merge2_kernel(const float* __restrict__ m,const float* __restrict__ l,const float* __restrict__ p,half* out,int N){
+__global__ void shared_read_merge_kernel(const float* __restrict__ m,const float* __restrict__ l,const float* __restrict__ p,half* out,int N){
     const int t=threadIdx.x, warp=t>>5; const int64_t base=(int64_t)blockIdx.x*N;
     __shared__ float W[MERGE_MAX], red[4];
     float mx=-INFINITY;
@@ -170,22 +170,22 @@ __global__ void merge2_kernel(const float* __restrict__ m,const float* __restric
     if(part==0) out[(int64_t)blockIdx.x*D+d]=__float2half_rn(acc/denom);
 }
 
-void launch_gqa2(torch::Tensor q,torch::Tensor k,torch::Tensor v,torch::Tensor m,torch::Tensor l,torch::Tensor p,int64_t n){
+void launch_shared_read(torch::Tensor q,torch::Tensor k,torch::Tensor v,torch::Tensor m,torch::Tensor l,torch::Tensor p,int64_t n){
     auto st=c10::cuda::getCurrentCUDAStream();
     const int Hkv=k.size(1),S=k.size(2),D=q.size(3),G=q.size(1)/Hkv; dim3 grid(q.size(0)*Hkv,n);
     TORCH_CHECK(n<=65535,"n too large");
     TORCH_CHECK(k.stride(3)==1&&k.stride(2)==D&&v.stride(3)==1&&v.stride(2)==D,"K/V rows must be contiguous");
     TORCH_CHECK((((uintptr_t)q.data_ptr()|(uintptr_t)k.data_ptr()|(uintptr_t)v.data_ptr())&7)==0,"Q/K/V must be 8-byte aligned");
-#define GO(DD,GG) if(D==DD&&G==GG){ gqa2_split_kernel<DD,GG,4><<<grid,128,0,st>>>((half*)q.data_ptr(),(half*)k.data_ptr(),(half*)v.data_ptr(),m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),Hkv,S,n,k.stride(0),k.stride(1),v.stride(0),v.stride(1)); C10_CUDA_KERNEL_LAUNCH_CHECK(); return; }
+#define GO(DD,GG) if(D==DD&&G==GG){ shared_read_split_kernel<DD,GG,4><<<grid,128,0,st>>>((half*)q.data_ptr(),(half*)k.data_ptr(),(half*)v.data_ptr(),m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),Hkv,S,n,k.stride(0),k.stride(1),v.stride(0),v.stride(1)); C10_CUDA_KERNEL_LAUNCH_CHECK(); return; }
     GO(128,6) GO(64,4) GO(128,4) GO(128,1) GO(64,1)
     TORCH_CHECK(false,"unsupported D/G");
 }
-void launch_merge2(torch::Tensor m,torch::Tensor l,torch::Tensor p,torch::Tensor out){
+void launch_shared_read_merge(torch::Tensor m,torch::Tensor l,torch::Tensor p,torch::Tensor out){
     auto st=c10::cuda::getCurrentCUDAStream(); const int D=out.size(3), N=m.size(2);
-    TORCH_CHECK(N<=MERGE_MAX,"N too large for merge2");
+    TORCH_CHECK(N<=MERGE_MAX,"N too large for this merge");
     const int blocks=out.size(0)*out.size(1);
-    if(D==128) merge2_kernel<128><<<blocks,128,0,st>>>(m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),(half*)out.data_ptr(),N);
-    else if(D==64) merge2_kernel<64><<<blocks,128,0,st>>>(m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),(half*)out.data_ptr(),N);
+    if(D==128) shared_read_merge_kernel<128><<<blocks,128,0,st>>>(m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),(half*)out.data_ptr(),N);
+    else if(D==64) shared_read_merge_kernel<64><<<blocks,128,0,st>>>(m.data_ptr<float>(),l.data_ptr<float>(),p.data_ptr<float>(),(half*)out.data_ptr(),N);
     else TORCH_CHECK(false,"unsupported D");
     C10_CUDA_KERNEL_LAUNCH_CHECK();
 }

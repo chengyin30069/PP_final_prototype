@@ -2,7 +2,7 @@
 The kernel text is taken from the team's csrc/kernels.cuh at build time; their file is not modified."""
 import os, re, torch
 from torch.utils.cpp_extension import load
-from proto import ext as ext1
+from first_version import ext as ext1
 H = os.path.dirname(os.path.abspath(__file__)); CSRC = os.path.join(H, '..', '..', 'csrc')
 B = os.path.expanduser('~/.cache/shared_read_kernel_mainstride'); os.makedirs(B, exist_ok=True)
 t = open(f'{CSRC}/kernels.cuh').read()

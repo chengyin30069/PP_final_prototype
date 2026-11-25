@@ -1,16 +1,16 @@
 """full_sweep.py + preallocated KV (team benchmark unmodified). --splits codes; everything below 4000 is exactly full_sweep.py, i.e. torch.cat:
-4000+N  v2, preallocated KV written in place
+4000+N  shared-read kernel, preallocated KV written in place
 5001    HF's SDPA on repeated KV, preallocated KV written in place
 6000+N  main's kernel (stride instead of S, nothing else changed), preallocated KV written in place
 The first decode step copies the prefill KV once into a buffer with ROOM spare tokens (that copy is inside the measured decode time); the prefill KV itself is never mutated."""
 import os, runpy, sys
 import torch, torch.nn.functional as F
 sys.path.insert(0, os.getcwd()); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import full_sweep                                    # patches Workspace for main / v1 / v2
+import full_sweep                                    # patches Workspace for main / first version / shared-read
 import flashdecoding.llm as L, flashdecoding.ops as ops
 from flashdecoding.build import load_extension
 from mainstride import MainStride
-from proto2 import GQA2
+from shared_read import SharedRead
 ROOM = 320
 
 
@@ -23,7 +23,7 @@ def check(q, *kvs):                                  # same kind of per-call che
 @torch.library.custom_op('sharedread::pre', mutates_args=(), device_types='cuda')
 def pre_op(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, n: int) -> torch.Tensor:
     check(q, k, v)
-    return (GQA2(q, k, v, n - 4000) if n < 5000 else MainStride(q, k, v, n - 6000)).run()
+    return (SharedRead(q, k, v, n - 4000) if n < 5000 else MainStride(q, k, v, n - 6000)).run()
 
 
 def grow(k, new):
