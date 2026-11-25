@@ -1,0 +1,26 @@
+
+=== S=32768: 8 text articles x 32 layers timed, 104 positions in 16 documents, 40 pass keys (the exact model finds 40)
+  PyTorch Flash (folded)      5564 us per step, per article 5565 5562 5563 5562 5563 5565 5566 5565 | attention error 2.1e-04 | KL mean 5.9e-06 max 1.2e-04 | top-1 104/104 | keys 40/40
+  FFD delta=5                 1759 us per step, per article 1705 1838 1696 1766 1734 1764 1811 1757 | attention error 4.4e-01 | KL mean 1.3e-01 max 1.4e+00 | top-1 95/104 | keys 39/40
+  FFD delta=7                 1917 us per step, per article 1830 2003 1848 1862 1877 1913 2061 1938 | attention error 2.9e-01 | KL mean 5.5e-02 max 1.4e+00 | top-1 99/104 | keys 40/40
+  ours 2-bit m=1024           1621 us per step, per article 1617 1622 1622 1617 1620 1619 1629 1620 | attention error 6.4e-02 | KL mean 1.6e-03 max 2.8e-02 | top-1 104/104 | keys 40/40
+  ours 4-bit m=4096           2210 us per step, per article 2137 2238 2229 2156 2231 2180 2286 2220 | attention error 1.6e-02 | KL mean 9.3e-05 max 3.1e-03 | top-1 104/104 | keys 40/40
+  ours 2-bit m=1024 vs FFD delta=5: ratio geo-mean 1.085 (articles min 1.046 max 1.133); worst case (their fastest rounds / our slowest rounds) min 0.997; faster in 128/256 cells
+      KL mean 1.59e-03 vs 1.32e-01 (82.9x lower), lower in 16/16 documents; top-1 104 vs 95; keys 40 vs 39
+      (1) fail  (2) PASS  (3) PASS  ratio>=1.2 no  ->  NOT FASTER
+  ours 2-bit m=1024 vs FFD delta=7: ratio geo-mean 1.182 (articles min 1.132 max 1.266); worst case (their fastest rounds / our slowest rounds) min 1.087; faster in 178/256 cells
+      KL mean 1.59e-03 vs 5.54e-02 (34.9x lower), lower in 16/16 documents; top-1 104 vs 99; keys 40 vs 40
+      (1) PASS  (2) PASS  (3) PASS  ratio>=1.2 no  ->  SLIGHTLY FASTER
+
+=== S=65536: 8 text articles x 32 layers timed, 104 positions in 16 documents, 40 pass keys (the exact model finds 40)
+  PyTorch Flash (folded)     10850 us per step, per article 10844 10843 10844 10849 10873 10849 10848 10847 | attention error 2.1e-04 | KL mean 4.7e-06 max 5.8e-05 | top-1 104/104 | keys 40/40
+  FFD delta=5                 2866 us per step, per article 2872 2910 2766 2792 2834 2955 2925 2870 | attention error 4.0e-01 | KL mean 9.9e-02 max 1.2e+00 | top-1 99/104 | keys 40/40
+  FFD delta=7                 3179 us per step, per article 3218 3278 3005 2995 3114 3292 3355 3177 | attention error 2.7e-01 | KL mean 5.2e-02 max 1.0e+00 | top-1 100/104 | keys 40/40
+  ours 2-bit m=1024           2453 us per step, per article 2434 2457 2456 2443 2468 2447 2464 2454 | attention error 8.0e-02 | KL mean 1.9e-03 max 2.2e-02 | top-1 104/104 | keys 40/40
+  ours 4-bit m=4096           3134 us per step, per article 3091 3145 3148 3094 3150 3096 3202 3149 | attention error 1.8e-02 | KL mean 1.2e-04 max 2.7e-03 | top-1 104/104 | keys 40/40
+  ours 2-bit m=1024 vs FFD delta=5: ratio geo-mean 1.168 (articles min 1.126 max 1.207); worst case (their fastest rounds / our slowest rounds) min 1.092; faster in 162/256 cells
+      KL mean 1.85e-03 vs 9.90e-02 (53.4x lower), lower in 16/16 documents; top-1 104 vs 99; keys 40 vs 40
+      (1) PASS  (2) PASS  (3) PASS  ratio>=1.2 no  ->  SLIGHTLY FASTER
+  ours 2-bit m=1024 vs FFD delta=7: ratio geo-mean 1.295 (articles min 1.224 max 1.362); worst case (their fastest rounds / our slowest rounds) min 1.203; faster in 213/256 cells
+      KL mean 1.85e-03 vs 5.22e-02 (28.2x lower), lower in 16/16 documents; top-1 104 vs 100; keys 40 vs 40
+      (1) PASS  (2) PASS  (3) PASS  ratio>=1.2 yes  ->  CLEARLY FASTER

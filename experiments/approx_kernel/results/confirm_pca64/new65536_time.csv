@@ -1,0 +1,1025 @@
+doc,layer,method,us_median,us_min,us_max,rounds
+text0,0,PyTorch Flash (folded),335.9,334.8,344.5,7
+text0,0,FFD delta=5,280.5,280.4,428.5,7
+text0,0,FFD delta=7,280.9,280.2,281.2,7
+text0,0,ours PCA64 2-bit,60.8,60.1,61.4,7
+text1,0,PyTorch Flash (folded),335.5,334.9,336.4,7
+text1,0,FFD delta=5,280.4,280.1,280.9,7
+text1,0,FFD delta=7,280.9,280.7,281.4,7
+text1,0,ours PCA64 2-bit,60.8,60.4,61.3,7
+text2,0,PyTorch Flash (folded),335.3,334.8,335.6,7
+text2,0,FFD delta=5,279.6,279.5,279.8,7
+text2,0,FFD delta=7,281.0,280.6,281.3,7
+text2,0,ours PCA64 2-bit,61.1,60.5,61.3,7
+text3,0,PyTorch Flash (folded),335.8,335.3,336.1,7
+text3,0,FFD delta=5,277.3,276.9,277.8,7
+text3,0,FFD delta=7,280.4,280.1,280.9,7
+text3,0,ours PCA64 2-bit,60.7,60.5,61.2,7
+text4,0,PyTorch Flash (folded),335.8,334.9,336.4,7
+text4,0,FFD delta=5,280.5,280.3,280.9,7
+text4,0,FFD delta=7,280.8,280.4,287.8,7
+text4,0,ours PCA64 2-bit,60.9,60.2,61.6,7
+text5,0,PyTorch Flash (folded),335.5,334.8,336.1,7
+text5,0,FFD delta=5,279.5,278.9,279.8,7
+text5,0,FFD delta=7,280.5,280.3,281.0,7
+text5,0,ours PCA64 2-bit,61.0,60.5,61.6,7
+text6,0,PyTorch Flash (folded),335.3,335.0,336.4,7
+text6,0,FFD delta=5,279.5,279.3,280.2,7
+text6,0,FFD delta=7,280.9,280.6,281.0,7
+text6,0,ours PCA64 2-bit,61.2,61.0,61.7,7
+text7,0,PyTorch Flash (folded),335.1,334.7,335.9,7
+text7,0,FFD delta=5,280.8,280.6,281.0,7
+text7,0,FFD delta=7,281.0,280.6,281.1,7
+text7,0,ours PCA64 2-bit,60.8,60.5,61.0,7
+text0,1,PyTorch Flash (folded),336.4,335.9,337.0,7
+text0,1,FFD delta=5,80.0,79.8,80.1,7
+text0,1,FFD delta=7,95.5,94.8,101.5,7
+text0,1,ours PCA64 2-bit,61.4,60.9,61.9,7
+text1,1,PyTorch Flash (folded),336.5,336.0,336.6,7
+text1,1,FFD delta=5,73.3,73.0,162.1,7
+text1,1,FFD delta=7,75.2,75.0,75.4,7
+text1,1,ours PCA64 2-bit,61.0,60.6,61.4,7
+text2,1,PyTorch Flash (folded),336.6,336.1,337.2,7
+text2,1,FFD delta=5,75.4,74.5,78.3,7
+text2,1,FFD delta=7,75.3,75.1,75.4,7
+text2,1,ours PCA64 2-bit,61.2,60.9,61.4,7
+text3,1,PyTorch Flash (folded),336.9,336.5,337.2,7
+text3,1,FFD delta=5,77.7,77.6,78.1,7
+text3,1,FFD delta=7,84.1,83.6,84.3,7
+text3,1,ours PCA64 2-bit,61.5,61.1,61.8,7
+text4,1,PyTorch Flash (folded),336.9,336.0,337.3,7
+text4,1,FFD delta=5,75.6,74.6,75.7,7
+text4,1,FFD delta=7,77.9,77.8,77.9,7
+text4,1,ours PCA64 2-bit,61.2,60.6,61.5,7
+text5,1,PyTorch Flash (folded),337.0,336.6,337.4,7
+text5,1,FFD delta=5,184.6,184.3,185.2,7
+text5,1,FFD delta=7,240.1,239.8,240.7,7
+text5,1,ours PCA64 2-bit,60.7,60.5,61.4,7
+text6,1,PyTorch Flash (folded),336.8,336.6,337.1,7
+text6,1,FFD delta=5,77.8,77.6,77.9,7
+text6,1,FFD delta=7,86.9,86.6,87.4,7
+text6,1,ours PCA64 2-bit,61.4,60.9,61.6,7
+text7,1,PyTorch Flash (folded),337.1,336.9,337.7,7
+text7,1,FFD delta=5,75.4,74.5,75.6,7
+text7,1,FFD delta=7,82.1,82.0,82.5,7
+text7,1,ours PCA64 2-bit,61.1,61.1,61.4,7
+text0,2,PyTorch Flash (folded),336.4,336.0,337.1,7
+text0,2,FFD delta=5,73.3,73.0,73.7,7
+text0,2,FFD delta=7,73.3,73.1,73.6,7
+text0,2,ours PCA64 2-bit,60.7,60.5,61.0,7
+text1,2,PyTorch Flash (folded),336.6,336.3,336.8,7
+text1,2,FFD delta=5,73.5,73.2,73.6,7
+text1,2,FFD delta=7,73.3,73.2,73.6,7
+text1,2,ours PCA64 2-bit,61.1,61.0,61.5,7
+text2,2,PyTorch Flash (folded),336.3,336.1,337.4,7
+text2,2,FFD delta=5,73.3,73.0,74.1,7
+text2,2,FFD delta=7,73.5,73.2,73.8,7
+text2,2,ours PCA64 2-bit,61.4,60.9,61.9,7
+text3,2,PyTorch Flash (folded),336.5,336.1,337.1,7
+text3,2,FFD delta=5,73.3,72.9,73.5,7
+text3,2,FFD delta=7,73.4,73.0,73.7,7
+text3,2,ours PCA64 2-bit,61.0,60.4,61.2,7
+text4,2,PyTorch Flash (folded),336.2,335.7,336.9,7
+text4,2,FFD delta=5,73.3,72.9,73.5,7
+text4,2,FFD delta=7,73.6,73.3,73.7,7
+text4,2,ours PCA64 2-bit,61.1,60.3,61.6,7
+text5,2,PyTorch Flash (folded),336.8,336.4,337.2,7
+text5,2,FFD delta=5,73.3,72.7,73.6,7
+text5,2,FFD delta=7,73.2,72.9,73.5,7
+text5,2,ours PCA64 2-bit,61.9,61.7,62.4,7
+text6,2,PyTorch Flash (folded),336.4,336.1,336.9,7
+text6,2,FFD delta=5,73.3,73.2,73.6,7
+text6,2,FFD delta=7,73.5,73.3,73.8,7
+text6,2,ours PCA64 2-bit,61.1,60.9,61.2,7
+text7,2,PyTorch Flash (folded),336.8,335.8,337.1,7
+text7,2,FFD delta=5,73.4,73.0,73.6,7
+text7,2,FFD delta=7,73.5,73.1,73.8,7
+text7,2,ours PCA64 2-bit,61.1,61.0,61.3,7
+text0,3,PyTorch Flash (folded),336.4,336.0,337.1,7
+text0,3,FFD delta=5,75.4,75.2,75.7,7
+text0,3,FFD delta=7,76.0,75.8,76.4,7
+text0,3,ours PCA64 2-bit,61.5,61.2,61.7,7
+text1,3,PyTorch Flash (folded),336.5,336.4,336.9,7
+text1,3,FFD delta=5,73.5,73.4,74.0,7
+text1,3,FFD delta=7,75.3,75.2,75.6,7
+text1,3,ours PCA64 2-bit,61.6,61.3,61.9,7
+text2,3,PyTorch Flash (folded),336.3,336.2,336.7,7
+text2,3,FFD delta=5,73.7,73.4,74.3,7
+text2,3,FFD delta=7,75.4,75.0,75.6,7
+text2,3,ours PCA64 2-bit,62.0,61.6,62.3,7
+text3,3,PyTorch Flash (folded),336.4,336.2,337.0,7
+text3,3,FFD delta=5,75.3,74.4,75.5,7
+text3,3,FFD delta=7,78.1,77.5,243.0,7
+text3,3,ours PCA64 2-bit,60.9,60.8,61.2,7
+text4,3,PyTorch Flash (folded),336.6,336.3,336.8,7
+text4,3,FFD delta=5,75.3,75.0,75.6,7
+text4,3,FFD delta=7,75.4,74.9,166.1,7
+text4,3,ours PCA64 2-bit,60.6,60.3,61.2,7
+text5,3,PyTorch Flash (folded),336.6,336.5,337.3,7
+text5,3,FFD delta=5,73.7,73.4,74.0,7
+text5,3,FFD delta=7,75.3,75.1,75.6,7
+text5,3,ours PCA64 2-bit,61.6,61.0,62.0,7
+text6,3,PyTorch Flash (folded),336.7,336.2,337.4,7
+text6,3,FFD delta=5,75.4,75.2,75.7,7
+text6,3,FFD delta=7,76.5,76.1,76.6,7
+text6,3,ours PCA64 2-bit,61.2,60.8,61.4,7
+text7,3,PyTorch Flash (folded),336.5,336.1,337.0,7
+text7,3,FFD delta=5,75.4,74.6,75.6,7
+text7,3,FFD delta=7,75.4,75.3,75.5,7
+text7,3,ours PCA64 2-bit,61.5,60.8,61.9,7
+text0,4,PyTorch Flash (folded),336.7,336.3,337.1,7
+text0,4,FFD delta=5,75.1,74.7,75.5,7
+text0,4,FFD delta=7,75.4,75.0,75.6,7
+text0,4,ours PCA64 2-bit,61.6,61.2,62.0,7
+text1,4,PyTorch Flash (folded),336.7,335.8,336.8,7
+text1,4,FFD delta=5,75.4,75.1,75.5,7
+text1,4,FFD delta=7,75.6,75.4,75.7,7
+text1,4,ours PCA64 2-bit,62.1,61.7,62.5,7
+text2,4,PyTorch Flash (folded),336.4,336.3,336.8,7
+text2,4,FFD delta=5,75.4,74.4,75.6,7
+text2,4,FFD delta=7,75.4,75.2,75.6,7
+text2,4,ours PCA64 2-bit,62.1,61.6,62.3,7
+text3,4,PyTorch Flash (folded),336.9,336.2,337.3,7
+text3,4,FFD delta=5,75.4,75.0,75.6,7
+text3,4,FFD delta=7,77.4,77.2,90.9,7
+text3,4,ours PCA64 2-bit,61.9,61.6,62.2,7
+text4,4,PyTorch Flash (folded),336.4,336.2,337.0,7
+text4,4,FFD delta=5,75.2,74.7,75.5,7
+text4,4,FFD delta=7,80.0,79.8,80.0,7
+text4,4,ours PCA64 2-bit,61.8,61.6,62.5,7
+text5,4,PyTorch Flash (folded),336.9,336.4,337.0,7
+text5,4,FFD delta=5,75.3,75.1,75.5,7
+text5,4,FFD delta=7,75.4,75.2,75.6,7
+text5,4,ours PCA64 2-bit,62.0,61.4,62.3,7
+text6,4,PyTorch Flash (folded),336.7,336.2,337.2,7
+text6,4,FFD delta=5,75.6,74.7,75.8,7
+text6,4,FFD delta=7,78.0,77.8,83.2,7
+text6,4,ours PCA64 2-bit,61.1,60.6,61.7,7
+text7,4,PyTorch Flash (folded),336.3,336.1,337.1,7
+text7,4,FFD delta=5,75.4,75.3,75.7,7
+text7,4,FFD delta=7,77.8,77.7,78.0,7
+text7,4,ours PCA64 2-bit,62.0,61.3,62.3,7
+text0,5,PyTorch Flash (folded),336.5,336.4,337.0,7
+text0,5,FFD delta=5,73.8,73.5,73.9,7
+text0,5,FFD delta=7,77.3,77.2,77.7,7
+text0,5,ours PCA64 2-bit,61.3,60.8,61.4,7
+text1,5,PyTorch Flash (folded),336.5,335.9,337.4,7
+text1,5,FFD delta=5,80.8,80.5,81.1,7
+text1,5,FFD delta=7,82.5,82.0,83.0,7
+text1,5,ours PCA64 2-bit,60.9,60.6,61.1,7
+text2,5,PyTorch Flash (folded),336.6,335.8,337.3,7
+text2,5,FFD delta=5,75.4,75.2,75.6,7
+text2,5,FFD delta=7,75.7,75.6,75.9,7
+text2,5,ours PCA64 2-bit,61.1,60.0,61.3,7
+text3,5,PyTorch Flash (folded),336.2,335.9,336.5,7
+text3,5,FFD delta=5,75.5,75.3,78.7,7
+text3,5,FFD delta=7,75.8,75.4,76.8,7
+text3,5,ours PCA64 2-bit,61.7,61.0,61.8,7
+text4,5,PyTorch Flash (folded),336.5,335.9,337.0,7
+text4,5,FFD delta=5,75.2,74.7,75.5,7
+text4,5,FFD delta=7,75.7,75.4,75.8,7
+text4,5,ours PCA64 2-bit,61.6,61.2,62.0,7
+text5,5,PyTorch Flash (folded),336.6,336.2,337.0,7
+text5,5,FFD delta=5,73.9,73.7,74.1,7
+text5,5,FFD delta=7,77.6,77.4,77.7,7
+text5,5,ours PCA64 2-bit,61.9,61.6,62.1,7
+text6,5,PyTorch Flash (folded),336.7,336.0,337.5,7
+text6,5,FFD delta=5,76.9,76.5,77.5,7
+text6,5,FFD delta=7,80.3,79.9,80.4,7
+text6,5,ours PCA64 2-bit,61.4,60.4,118.2,7
+text7,5,PyTorch Flash (folded),336.6,336.3,337.0,7
+text7,5,FFD delta=5,75.4,74.2,75.7,7
+text7,5,FFD delta=7,75.9,75.9,76.1,7
+text7,5,ours PCA64 2-bit,61.9,61.5,62.1,7
+text0,6,PyTorch Flash (folded),336.9,336.1,522.2,7
+text0,6,FFD delta=5,75.3,74.5,75.6,7
+text0,6,FFD delta=7,76.6,76.5,77.1,7
+text0,6,ours PCA64 2-bit,61.3,60.9,61.8,7
+text1,6,PyTorch Flash (folded),336.6,336.4,337.0,7
+text1,6,FFD delta=5,86.4,86.2,86.5,7
+text1,6,FFD delta=7,89.8,89.4,90.1,7
+text1,6,ours PCA64 2-bit,61.1,60.9,61.2,7
+text2,6,PyTorch Flash (folded),336.2,335.7,337.2,7
+text2,6,FFD delta=5,77.8,77.6,78.0,7
+text2,6,FFD delta=7,84.5,84.2,85.0,7
+text2,6,ours PCA64 2-bit,61.8,61.4,61.8,7
+text3,6,PyTorch Flash (folded),336.4,336.1,337.1,7
+text3,6,FFD delta=5,77.5,76.9,77.9,7
+text3,6,FFD delta=7,79.1,78.7,79.4,7
+text3,6,ours PCA64 2-bit,61.6,61.2,61.9,7
+text4,6,PyTorch Flash (folded),336.4,335.9,337.1,7
+text4,6,FFD delta=5,75.4,75.4,75.5,7
+text4,6,FFD delta=7,77.6,77.2,77.8,7
+text4,6,ours PCA64 2-bit,61.5,60.7,61.9,7
+text5,6,PyTorch Flash (folded),336.2,335.1,336.8,7
+text5,6,FFD delta=5,75.5,75.3,75.9,7
+text5,6,FFD delta=7,82.0,81.9,82.3,7
+text5,6,ours PCA64 2-bit,62.1,61.7,62.3,7
+text6,6,PyTorch Flash (folded),336.4,335.7,336.7,7
+text6,6,FFD delta=5,75.4,75.3,79.2,7
+text6,6,FFD delta=7,82.3,82.0,82.8,7
+text6,6,ours PCA64 2-bit,61.4,60.4,61.6,7
+text7,6,PyTorch Flash (folded),336.3,335.7,337.2,7
+text7,6,FFD delta=5,75.5,75.4,75.6,7
+text7,6,FFD delta=7,77.7,77.5,78.0,7
+text7,6,ours PCA64 2-bit,61.8,61.1,62.2,7
+text0,7,PyTorch Flash (folded),336.2,335.8,336.6,7
+text0,7,FFD delta=5,75.5,74.5,75.7,7
+text0,7,FFD delta=7,76.3,76.0,76.6,7
+text0,7,ours PCA64 2-bit,61.1,60.8,61.5,7
+text1,7,PyTorch Flash (folded),336.3,336.1,337.0,7
+text1,7,FFD delta=5,73.8,73.6,73.9,7
+text1,7,FFD delta=7,76.9,76.7,77.1,7
+text1,7,ours PCA64 2-bit,60.6,60.3,61.0,7
+text2,7,PyTorch Flash (folded),336.3,335.6,337.1,7
+text2,7,FFD delta=5,77.2,76.4,77.3,7
+text2,7,FFD delta=7,77.4,76.8,77.7,7
+text2,7,ours PCA64 2-bit,61.2,61.1,61.5,7
+text3,7,PyTorch Flash (folded),336.7,336.0,337.0,7
+text3,7,FFD delta=5,75.3,75.0,75.6,7
+text3,7,FFD delta=7,75.5,75.4,75.7,7
+text3,7,ours PCA64 2-bit,60.8,60.7,61.1,7
+text4,7,PyTorch Flash (folded),336.5,336.0,336.9,7
+text4,7,FFD delta=5,75.2,75.1,75.5,7
+text4,7,FFD delta=7,75.4,75.2,82.7,7
+text4,7,ours PCA64 2-bit,61.2,60.9,61.7,7
+text5,7,PyTorch Flash (folded),336.6,336.0,336.8,7
+text5,7,FFD delta=5,73.9,73.7,74.6,7
+text5,7,FFD delta=7,76.6,75.7,77.5,7
+text5,7,ours PCA64 2-bit,61.8,60.8,249.6,7
+text6,7,PyTorch Flash (folded),336.3,336.0,337.1,7
+text6,7,FFD delta=5,75.2,74.9,75.4,7
+text6,7,FFD delta=7,75.2,75.1,75.5,7
+text6,7,ours PCA64 2-bit,60.9,60.6,61.2,7
+text7,7,PyTorch Flash (folded),336.7,335.7,336.9,7
+text7,7,FFD delta=5,75.5,75.2,75.6,7
+text7,7,FFD delta=7,75.6,75.5,75.7,7
+text7,7,ours PCA64 2-bit,61.6,61.0,61.8,7
+text0,8,PyTorch Flash (folded),336.6,335.7,337.0,7
+text0,8,FFD delta=5,88.6,88.2,89.2,7
+text0,8,FFD delta=7,95.9,95.5,96.2,7
+text0,8,ours PCA64 2-bit,61.0,60.6,61.3,7
+text1,8,PyTorch Flash (folded),336.6,336.2,337.1,7
+text1,8,FFD delta=5,93.2,92.8,94.0,7
+text1,8,FFD delta=7,104.7,104.4,105.2,7
+text1,8,ours PCA64 2-bit,60.9,60.2,61.0,7
+text2,8,PyTorch Flash (folded),336.4,335.8,336.7,7
+text2,8,FFD delta=5,82.6,82.1,82.8,7
+text2,8,FFD delta=7,90.3,89.8,91.0,7
+text2,8,ours PCA64 2-bit,61.1,61.0,61.9,7
+text3,8,PyTorch Flash (folded),336.4,335.9,337.0,7
+text3,8,FFD delta=5,90.4,89.8,90.7,7
+text3,8,FFD delta=7,101.3,100.7,101.5,7
+text3,8,ours PCA64 2-bit,60.6,60.3,60.9,7
+text4,8,PyTorch Flash (folded),336.7,336.3,336.8,7
+text4,8,FFD delta=5,78.3,78.1,78.7,7
+text4,8,FFD delta=7,94.9,94.3,95.5,7
+text4,8,ours PCA64 2-bit,60.8,60.3,61.1,7
+text5,8,PyTorch Flash (folded),336.8,335.9,337.1,7
+text5,8,FFD delta=5,79.1,78.8,93.6,7
+text5,8,FFD delta=7,86.8,86.7,92.5,7
+text5,8,ours PCA64 2-bit,61.5,61.2,61.6,7
+text6,8,PyTorch Flash (folded),336.5,336.1,336.8,7
+text6,8,FFD delta=5,79.4,78.4,82.1,7
+text6,8,FFD delta=7,84.3,84.1,84.5,7
+text6,8,ours PCA64 2-bit,61.2,60.8,61.5,7
+text7,8,PyTorch Flash (folded),336.5,336.4,337.5,7
+text7,8,FFD delta=5,85.9,85.7,86.3,7
+text7,8,FFD delta=7,101.0,100.7,101.2,7
+text7,8,ours PCA64 2-bit,61.1,60.9,61.9,7
+text0,9,PyTorch Flash (folded),336.7,336.1,337.5,7
+text0,9,FFD delta=5,79.6,79.5,80.5,7
+text0,9,FFD delta=7,93.5,93.0,94.1,7
+text0,9,ours PCA64 2-bit,61.2,60.9,61.7,7
+text1,9,PyTorch Flash (folded),336.8,336.4,337.1,7
+text1,9,FFD delta=5,97.3,96.8,97.5,7
+text1,9,FFD delta=7,114.7,114.2,115.3,7
+text1,9,ours PCA64 2-bit,60.8,59.9,60.9,7
+text2,9,PyTorch Flash (folded),336.8,335.9,337.1,7
+text2,9,FFD delta=5,80.6,80.1,80.8,7
+text2,9,FFD delta=7,87.3,86.9,87.4,7
+text2,9,ours PCA64 2-bit,60.8,60.4,61.2,7
+text3,9,PyTorch Flash (folded),337.0,336.4,410.8,7
+text3,9,FFD delta=5,88.6,88.4,89.2,7
+text3,9,FFD delta=7,101.0,100.6,101.3,7
+text3,9,ours PCA64 2-bit,60.9,60.8,61.1,7
+text4,9,PyTorch Flash (folded),336.4,335.9,338.6,7
+text4,9,FFD delta=5,83.3,82.8,83.8,7
+text4,9,FFD delta=7,107.8,107.3,108.5,7
+text4,9,ours PCA64 2-bit,61.1,60.1,61.2,7
+text5,9,PyTorch Flash (folded),336.4,336.0,339.1,7
+text5,9,FFD delta=5,84.8,84.4,85.1,7
+text5,9,FFD delta=7,105.1,104.4,105.4,7
+text5,9,ours PCA64 2-bit,61.8,61.6,62.6,7
+text6,9,PyTorch Flash (folded),336.6,336.0,336.9,7
+text6,9,FFD delta=5,76.8,76.4,76.9,7
+text6,9,FFD delta=7,88.7,88.6,88.9,7
+text6,9,ours PCA64 2-bit,61.4,60.9,61.7,7
+text7,9,PyTorch Flash (folded),336.9,336.3,340.6,7
+text7,9,FFD delta=5,93.8,92.7,94.3,7
+text7,9,FFD delta=7,108.2,107.7,110.1,7
+text7,9,ours PCA64 2-bit,61.1,60.7,61.6,7
+text0,10,PyTorch Flash (folded),336.3,336.0,337.1,7
+text0,10,FFD delta=5,99.9,99.5,100.0,7
+text0,10,FFD delta=7,118.0,117.6,118.3,7
+text0,10,ours PCA64 2-bit,60.4,60.0,60.8,7
+text1,10,PyTorch Flash (folded),336.6,335.9,337.1,7
+text1,10,FFD delta=5,111.7,111.3,111.8,7
+text1,10,FFD delta=7,135.3,134.7,135.7,7
+text1,10,ours PCA64 2-bit,61.1,60.8,61.2,7
+text2,10,PyTorch Flash (folded),336.8,336.6,337.3,7
+text2,10,FFD delta=5,86.4,86.1,86.6,7
+text2,10,FFD delta=7,100.5,99.9,100.9,7
+text2,10,ours PCA64 2-bit,61.2,61.1,61.5,7
+text3,10,PyTorch Flash (folded),336.5,336.1,336.8,7
+text3,10,FFD delta=5,107.0,105.8,107.8,7
+text3,10,FFD delta=7,125.6,125.4,126.1,7
+text3,10,ours PCA64 2-bit,60.5,60.2,60.7,7
+text4,10,PyTorch Flash (folded),336.6,336.4,337.0,7
+text4,10,FFD delta=5,102.3,102.1,103.0,7
+text4,10,FFD delta=7,124.2,123.8,124.3,7
+text4,10,ours PCA64 2-bit,60.7,60.4,60.9,7
+text5,10,PyTorch Flash (folded),336.8,336.1,337.1,7
+text5,10,FFD delta=5,104.7,103.6,105.3,7
+text5,10,FFD delta=7,130.1,129.7,130.8,7
+text5,10,ours PCA64 2-bit,61.6,61.2,62.0,7
+text6,10,PyTorch Flash (folded),336.4,336.1,337.1,7
+text6,10,FFD delta=5,96.8,96.3,187.1,7
+text6,10,FFD delta=7,117.1,116.6,117.6,7
+text6,10,ours PCA64 2-bit,60.8,60.1,60.9,7
+text7,10,PyTorch Flash (folded),336.4,336.1,336.8,7
+text7,10,FFD delta=5,112.3,111.6,112.9,7
+text7,10,FFD delta=7,130.7,130.1,131.0,7
+text7,10,ours PCA64 2-bit,61.4,61.1,61.7,7
+text0,11,PyTorch Flash (folded),336.4,336.2,336.9,7
+text0,11,FFD delta=5,84.6,84.1,84.7,7
+text0,11,FFD delta=7,99.1,98.7,99.4,7
+text0,11,ours PCA64 2-bit,60.3,59.9,60.7,7
+text1,11,PyTorch Flash (folded),336.6,336.2,337.0,7
+text1,11,FFD delta=5,92.6,92.2,92.8,7
+text1,11,FFD delta=7,110.2,109.6,110.8,7
+text1,11,ours PCA64 2-bit,60.6,60.3,60.8,7
+text2,11,PyTorch Flash (folded),336.5,336.4,337.0,7
+text2,11,FFD delta=5,75.8,75.5,76.2,7
+text2,11,FFD delta=7,84.0,83.9,84.4,7
+text2,11,ours PCA64 2-bit,61.1,60.6,61.4,7
+text3,11,PyTorch Flash (folded),336.6,335.8,336.9,7
+text3,11,FFD delta=5,80.2,79.7,80.6,7
+text3,11,FFD delta=7,90.0,89.7,90.5,7
+text3,11,ours PCA64 2-bit,60.3,60.2,61.0,7
+text4,11,PyTorch Flash (folded),336.7,336.4,336.9,7
+text4,11,FFD delta=5,77.7,77.4,77.8,7
+text4,11,FFD delta=7,91.1,90.9,91.8,7
+text4,11,ours PCA64 2-bit,60.5,60.4,60.7,7
+text5,11,PyTorch Flash (folded),336.3,335.3,337.1,7
+text5,11,FFD delta=5,77.8,77.5,78.0,7
+text5,11,FFD delta=7,91.5,91.2,92.1,7
+text5,11,ours PCA64 2-bit,62.2,61.5,62.3,7
+text6,11,PyTorch Flash (folded),336.4,335.6,336.9,7
+text6,11,FFD delta=5,77.6,76.9,77.7,7
+text6,11,FFD delta=7,87.4,87.0,88.0,7
+text6,11,ours PCA64 2-bit,60.7,60.4,61.0,7
+text7,11,PyTorch Flash (folded),336.5,335.7,337.0,7
+text7,11,FFD delta=5,84.6,84.3,84.9,7
+text7,11,FFD delta=7,107.1,106.6,107.7,7
+text7,11,ours PCA64 2-bit,60.9,60.5,61.1,7
+text0,12,PyTorch Flash (folded),336.3,335.9,336.8,7
+text0,12,FFD delta=5,75.9,75.6,76.3,7
+text0,12,FFD delta=7,81.6,81.4,81.9,7
+text0,12,ours PCA64 2-bit,60.3,60.0,60.7,7
+text1,12,PyTorch Flash (folded),336.5,335.8,337.1,7
+text1,12,FFD delta=5,86.3,86.2,86.6,7
+text1,12,FFD delta=7,95.3,94.7,95.7,7
+text1,12,ours PCA64 2-bit,60.5,59.8,60.6,7
+text2,12,PyTorch Flash (folded),336.2,336.0,336.7,7
+text2,12,FFD delta=5,78.0,77.7,78.2,7
+text2,12,FFD delta=7,81.5,80.6,82.0,7
+text2,12,ours PCA64 2-bit,60.8,60.7,61.0,7
+text3,12,PyTorch Flash (folded),336.7,335.8,337.1,7
+text3,12,FFD delta=5,83.2,83.0,83.6,7
+text3,12,FFD delta=7,91.4,91.3,91.9,7
+text3,12,ours PCA64 2-bit,61.0,60.8,61.1,7
+text4,12,PyTorch Flash (folded),336.4,336.0,337.2,7
+text4,12,FFD delta=5,79.2,79.1,79.6,7
+text4,12,FFD delta=7,93.2,92.6,93.5,7
+text4,12,ours PCA64 2-bit,60.4,59.9,60.5,7
+text5,12,PyTorch Flash (folded),336.2,336.0,336.8,7
+text5,12,FFD delta=5,79.9,79.7,80.1,7
+text5,12,FFD delta=7,86.7,86.4,86.8,7
+text5,12,ours PCA64 2-bit,60.8,60.5,61.2,7
+text6,12,PyTorch Flash (folded),336.2,335.9,336.7,7
+text6,12,FFD delta=5,77.0,76.5,77.4,7
+text6,12,FFD delta=7,83.5,83.3,83.8,7
+text6,12,ours PCA64 2-bit,60.9,60.7,61.3,7
+text7,12,PyTorch Flash (folded),336.1,335.8,336.7,7
+text7,12,FFD delta=5,83.7,83.1,84.0,7
+text7,12,FFD delta=7,96.5,96.1,96.8,7
+text7,12,ours PCA64 2-bit,60.7,60.5,60.9,7
+text0,13,PyTorch Flash (folded),336.3,335.9,336.5,7
+text0,13,FFD delta=5,89.9,89.4,90.2,7
+text0,13,FFD delta=7,118.5,117.7,119.0,7
+text0,13,ours PCA64 2-bit,60.7,60.0,82.4,7
+text1,13,PyTorch Flash (folded),336.4,335.9,336.8,7
+text1,13,FFD delta=5,149.8,149.4,150.5,7
+text1,13,FFD delta=7,194.3,194.2,195.0,7
+text1,13,ours PCA64 2-bit,60.6,59.9,86.4,7
+text2,13,PyTorch Flash (folded),336.2,336.0,336.9,7
+text2,13,FFD delta=5,81.9,81.6,82.2,7
+text2,13,FFD delta=7,100.4,100.0,101.2,7
+text2,13,ours PCA64 2-bit,60.9,60.1,61.4,7
+text3,13,PyTorch Flash (folded),336.0,335.6,336.5,7
+text3,13,FFD delta=5,100.8,100.5,101.2,7
+text3,13,FFD delta=7,121.9,121.0,122.3,7
+text3,13,ours PCA64 2-bit,61.0,60.6,61.1,7
+text4,13,PyTorch Flash (folded),336.1,335.4,336.9,7
+text4,13,FFD delta=5,95.3,94.7,95.7,7
+text4,13,FFD delta=7,142.0,140.9,142.7,7
+text4,13,ours PCA64 2-bit,60.5,60.2,60.8,7
+text5,13,PyTorch Flash (folded),336.5,335.9,336.9,7
+text5,13,FFD delta=5,95.5,95.3,95.8,7
+text5,13,FFD delta=7,134.4,133.4,134.7,7
+text5,13,ours PCA64 2-bit,61.7,61.2,61.9,7
+text6,13,PyTorch Flash (folded),336.3,336.0,336.9,7
+text6,13,FFD delta=5,95.3,94.8,95.4,7
+text6,13,FFD delta=7,108.1,107.4,108.7,7
+text6,13,ours PCA64 2-bit,60.7,60.6,60.9,7
+text7,13,PyTorch Flash (folded),336.2,335.9,336.5,7
+text7,13,FFD delta=5,137.6,137.4,137.9,7
+text7,13,FFD delta=7,173.5,172.7,173.9,7
+text7,13,ours PCA64 2-bit,61.0,60.8,61.1,7
+text0,14,PyTorch Flash (folded),336.3,336.0,336.7,7
+text0,14,FFD delta=5,88.9,88.5,89.4,7
+text0,14,FFD delta=7,100.6,99.8,101.1,7
+text0,14,ours PCA64 2-bit,61.0,60.8,61.2,7
+text1,14,PyTorch Flash (folded),336.4,335.9,336.6,7
+text1,14,FFD delta=5,94.4,94.0,95.0,7
+text1,14,FFD delta=7,104.9,104.7,105.5,7
+text1,14,ours PCA64 2-bit,60.5,60.3,60.8,7
+text2,14,PyTorch Flash (folded),336.3,336.0,337.3,7
+text2,14,FFD delta=5,84.0,83.7,84.1,7
+text2,14,FFD delta=7,102.0,101.9,102.7,7
+text2,14,ours PCA64 2-bit,60.8,60.2,61.0,7
+text3,14,PyTorch Flash (folded),336.6,335.9,336.9,7
+text3,14,FFD delta=5,78.1,78.0,78.2,7
+text3,14,FFD delta=7,89.4,88.8,90.5,7
+text3,14,ours PCA64 2-bit,61.1,60.7,61.2,7
+text4,14,PyTorch Flash (folded),336.5,336.3,336.7,7
+text4,14,FFD delta=5,84.2,83.8,84.7,7
+text4,14,FFD delta=7,108.7,107.9,109.3,7
+text4,14,ours PCA64 2-bit,60.9,60.6,143.4,7
+text5,14,PyTorch Flash (folded),336.3,336.2,336.7,7
+text5,14,FFD delta=5,82.6,82.4,82.7,7
+text5,14,FFD delta=7,101.7,101.2,103.0,7
+text5,14,ours PCA64 2-bit,61.3,61.0,61.4,7
+text6,14,PyTorch Flash (folded),336.3,335.7,337.0,7
+text6,14,FFD delta=5,85.8,85.6,89.6,7
+text6,14,FFD delta=7,99.9,99.1,108.7,7
+text6,14,ours PCA64 2-bit,60.6,60.4,60.9,7
+text7,14,PyTorch Flash (folded),336.2,335.7,337.0,7
+text7,14,FFD delta=5,98.7,97.7,99.5,7
+text7,14,FFD delta=7,112.2,111.9,112.9,7
+text7,14,ours PCA64 2-bit,61.1,60.5,61.3,7
+text0,15,PyTorch Flash (folded),336.2,335.5,336.7,7
+text0,15,FFD delta=5,81.4,80.9,81.6,7
+text0,15,FFD delta=7,92.2,92.0,92.7,7
+text0,15,ours PCA64 2-bit,60.9,60.8,61.0,7
+text1,15,PyTorch Flash (folded),336.5,335.8,337.5,7
+text1,15,FFD delta=5,90.3,89.8,90.9,7
+text1,15,FFD delta=7,99.4,98.8,100.0,7
+text1,15,ours PCA64 2-bit,60.6,60.3,60.8,7
+text2,15,PyTorch Flash (folded),336.4,336.0,337.4,7
+text2,15,FFD delta=5,90.7,89.3,92.0,7
+text2,15,FFD delta=7,103.1,102.7,103.9,7
+text2,15,ours PCA64 2-bit,61.1,61.0,61.3,7
+text3,15,PyTorch Flash (folded),336.3,335.6,336.6,7
+text3,15,FFD delta=5,87.1,86.5,87.8,7
+text3,15,FFD delta=7,98.8,98.6,99.9,7
+text3,15,ours PCA64 2-bit,60.9,60.4,60.9,7
+text4,15,PyTorch Flash (folded),336.4,335.6,336.9,7
+text4,15,FFD delta=5,93.5,92.7,182.6,7
+text4,15,FFD delta=7,110.4,109.8,110.7,7
+text4,15,ours PCA64 2-bit,60.6,60.2,60.9,7
+text5,15,PyTorch Flash (folded),336.5,336.0,350.9,7
+text5,15,FFD delta=5,80.8,80.1,81.9,7
+text5,15,FFD delta=7,87.9,87.1,88.9,7
+text5,15,ours PCA64 2-bit,61.9,61.3,62.3,7
+text6,15,PyTorch Flash (folded),336.4,336.0,336.8,7
+text6,15,FFD delta=5,90.7,90.5,91.2,7
+text6,15,FFD delta=7,101.2,100.8,101.4,7
+text6,15,ours PCA64 2-bit,60.8,60.0,61.0,7
+text7,15,PyTorch Flash (folded),336.5,335.9,337.1,7
+text7,15,FFD delta=5,91.8,91.6,92.4,7
+text7,15,FFD delta=7,104.3,104.1,104.5,7
+text7,15,ours PCA64 2-bit,61.1,60.9,61.6,7
+text0,16,PyTorch Flash (folded),336.2,335.3,336.8,7
+text0,16,FFD delta=5,84.4,84.2,84.6,7
+text0,16,FFD delta=7,91.3,90.9,91.9,7
+text0,16,ours PCA64 2-bit,60.7,60.5,61.1,7
+text1,16,PyTorch Flash (folded),336.3,335.5,336.7,7
+text1,16,FFD delta=5,85.3,85.0,85.7,7
+text1,16,FFD delta=7,97.4,96.8,97.6,7
+text1,16,ours PCA64 2-bit,60.7,60.0,61.1,7
+text2,16,PyTorch Flash (folded),336.4,336.1,337.2,7
+text2,16,FFD delta=5,77.6,77.3,77.7,7
+text2,16,FFD delta=7,85.7,85.3,86.5,7
+text2,16,ours PCA64 2-bit,60.9,60.7,61.2,7
+text3,16,PyTorch Flash (folded),336.5,336.2,337.2,7
+text3,16,FFD delta=5,82.1,81.9,82.2,7
+text3,16,FFD delta=7,90.1,89.4,90.5,7
+text3,16,ours PCA64 2-bit,61.2,60.9,61.5,7
+text4,16,PyTorch Flash (folded),336.5,336.1,336.8,7
+text4,16,FFD delta=5,101.4,101.2,102.7,7
+text4,16,FFD delta=7,121.9,121.5,122.1,7
+text4,16,ours PCA64 2-bit,60.7,60.5,61.0,7
+text5,16,PyTorch Flash (folded),336.6,336.0,336.9,7
+text5,16,FFD delta=5,77.9,77.7,78.1,7
+text5,16,FFD delta=7,81.2,80.7,81.6,7
+text5,16,ours PCA64 2-bit,61.7,61.5,61.9,7
+text6,16,PyTorch Flash (folded),336.6,336.2,337.5,7
+text6,16,FFD delta=5,77.9,77.7,78.2,7
+text6,16,FFD delta=7,87.1,86.2,87.9,7
+text6,16,ours PCA64 2-bit,60.9,60.8,61.1,7
+text7,16,PyTorch Flash (folded),336.8,336.2,337.4,7
+text7,16,FFD delta=5,102.8,102.1,103.3,7
+text7,16,FFD delta=7,118.1,117.5,118.3,7
+text7,16,ours PCA64 2-bit,60.9,60.2,61.4,7
+text0,17,PyTorch Flash (folded),336.6,336.2,337.4,7
+text0,17,FFD delta=5,85.3,85.0,85.7,7
+text0,17,FFD delta=7,88.9,88.7,89.5,7
+text0,17,ours PCA64 2-bit,61.1,60.9,61.6,7
+text1,17,PyTorch Flash (folded),336.3,335.6,336.6,7
+text1,17,FFD delta=5,89.9,89.4,90.2,7
+text1,17,FFD delta=7,98.2,97.9,99.2,7
+text1,17,ours PCA64 2-bit,61.0,60.9,61.3,7
+text2,17,PyTorch Flash (folded),336.6,336.2,336.9,7
+text2,17,FFD delta=5,77.9,77.4,78.4,7
+text2,17,FFD delta=7,83.8,83.5,84.0,7
+text2,17,ours PCA64 2-bit,61.1,60.8,61.4,7
+text3,17,PyTorch Flash (folded),336.4,336.1,336.9,7
+text3,17,FFD delta=5,82.3,82.0,82.6,7
+text3,17,FFD delta=7,92.0,91.4,169.3,7
+text3,17,ours PCA64 2-bit,61.3,61.0,61.4,7
+text4,17,PyTorch Flash (folded),336.8,336.5,337.2,7
+text4,17,FFD delta=5,95.0,94.6,95.3,7
+text4,17,FFD delta=7,105.6,105.4,105.8,7
+text4,17,ours PCA64 2-bit,60.7,60.1,61.3,7
+text5,17,PyTorch Flash (folded),336.7,336.4,337.0,7
+text5,17,FFD delta=5,89.5,89.1,204.5,7
+text5,17,FFD delta=7,95.3,94.3,96.8,7
+text5,17,ours PCA64 2-bit,61.9,61.2,62.2,7
+text6,17,PyTorch Flash (folded),336.5,336.3,336.9,7
+text6,17,FFD delta=5,75.7,75.5,76.0,7
+text6,17,FFD delta=7,82.1,82.0,82.9,7
+text6,17,ours PCA64 2-bit,61.2,61.0,61.3,7
+text7,17,PyTorch Flash (folded),336.6,336.4,337.0,7
+text7,17,FFD delta=5,97.5,97.2,98.0,7
+text7,17,FFD delta=7,114.3,113.4,114.8,7
+text7,17,ours PCA64 2-bit,61.1,60.9,61.3,7
+text0,18,PyTorch Flash (folded),336.4,336.0,336.9,7
+text0,18,FFD delta=5,75.5,75.1,75.7,7
+text0,18,FFD delta=7,75.7,75.2,75.9,7
+text0,18,ours PCA64 2-bit,61.7,61.0,62.0,7
+text1,18,PyTorch Flash (folded),336.6,336.1,336.9,7
+text1,18,FFD delta=5,77.5,77.0,77.8,7
+text1,18,FFD delta=7,86.6,86.1,87.0,7
+text1,18,ours PCA64 2-bit,61.2,60.7,61.5,7
+text2,18,PyTorch Flash (folded),336.6,336.0,337.1,7
+text2,18,FFD delta=5,77.2,77.1,77.5,7
+text2,18,FFD delta=7,77.6,77.3,78.0,7
+text2,18,ours PCA64 2-bit,61.4,61.0,61.6,7
+text3,18,PyTorch Flash (folded),336.3,335.9,337.0,7
+text3,18,FFD delta=5,73.9,73.8,74.0,7
+text3,18,FFD delta=7,75.7,75.5,75.9,7
+text3,18,ours PCA64 2-bit,61.5,61.0,155.3,7
+text4,18,PyTorch Flash (folded),336.6,336.0,336.8,7
+text4,18,FFD delta=5,82.8,82.6,83.4,7
+text4,18,FFD delta=7,99.3,99.2,99.6,7
+text4,18,ours PCA64 2-bit,61.1,60.9,74.2,7
+text5,18,PyTorch Flash (folded),336.4,336.2,336.9,7
+text5,18,FFD delta=5,77.2,76.6,77.9,7
+text5,18,FFD delta=7,78.2,78.0,82.8,7
+text5,18,ours PCA64 2-bit,61.7,61.3,144.4,7
+text6,18,PyTorch Flash (folded),337.2,336.7,337.9,7
+text6,18,FFD delta=5,74.1,73.9,74.2,7
+text6,18,FFD delta=7,78.4,78.1,78.8,7
+text6,18,ours PCA64 2-bit,61.7,60.9,61.9,7
+text7,18,PyTorch Flash (folded),336.7,335.6,336.9,7
+text7,18,FFD delta=5,74.9,74.8,75.3,7
+text7,18,FFD delta=7,78.3,77.9,80.8,7
+text7,18,ours PCA64 2-bit,61.5,60.7,61.8,7
+text0,19,PyTorch Flash (folded),336.6,336.1,336.9,7
+text0,19,FFD delta=5,75.5,75.0,75.7,7
+text0,19,FFD delta=7,77.7,77.4,78.0,7
+text0,19,ours PCA64 2-bit,61.6,61.0,64.3,7
+text1,19,PyTorch Flash (folded),336.6,336.2,337.1,7
+text1,19,FFD delta=5,73.9,73.8,74.0,7
+text1,19,FFD delta=7,78.2,78.1,78.5,7
+text1,19,ours PCA64 2-bit,61.4,61.2,62.2,7
+text2,19,PyTorch Flash (folded),336.6,336.2,337.0,7
+text2,19,FFD delta=5,74.7,74.4,75.0,7
+text2,19,FFD delta=7,76.2,76.1,76.4,7
+text2,19,ours PCA64 2-bit,61.9,61.5,62.3,7
+text3,19,PyTorch Flash (folded),336.3,335.9,336.8,7
+text3,19,FFD delta=5,75.3,74.5,75.6,7
+text3,19,FFD delta=7,77.8,77.7,78.0,7
+text3,19,ours PCA64 2-bit,61.1,60.5,61.8,7
+text4,19,PyTorch Flash (folded),336.3,336.0,337.0,7
+text4,19,FFD delta=5,75.5,75.2,75.7,7
+text4,19,FFD delta=7,78.8,78.5,79.0,7
+text4,19,ours PCA64 2-bit,61.4,60.8,61.6,7
+text5,19,PyTorch Flash (folded),336.6,336.3,337.4,7
+text5,19,FFD delta=5,73.9,73.7,75.4,7
+text5,19,FFD delta=7,79.2,78.8,79.6,7
+text5,19,ours PCA64 2-bit,61.8,61.5,62.2,7
+text6,19,PyTorch Flash (folded),336.8,336.4,336.9,7
+text6,19,FFD delta=5,76.9,76.4,77.2,7
+text6,19,FFD delta=7,88.3,87.9,88.5,7
+text6,19,ours PCA64 2-bit,61.6,61.4,62.0,7
+text7,19,PyTorch Flash (folded),336.6,336.3,337.2,7
+text7,19,FFD delta=5,76.4,76.0,76.8,7
+text7,19,FFD delta=7,80.2,79.9,80.4,7
+text7,19,ours PCA64 2-bit,61.7,60.7,62.0,7
+text0,20,PyTorch Flash (folded),336.8,336.3,355.5,7
+text0,20,FFD delta=5,76.3,75.9,76.4,7
+text0,20,FFD delta=7,77.2,77.0,91.4,7
+text0,20,ours PCA64 2-bit,61.3,61.2,61.7,7
+text1,20,PyTorch Flash (folded),336.6,336.2,336.9,7
+text1,20,FFD delta=5,86.5,86.1,86.6,7
+text1,20,FFD delta=7,95.8,95.6,96.9,7
+text1,20,ours PCA64 2-bit,61.1,60.9,61.6,7
+text2,20,PyTorch Flash (folded),336.6,336.2,337.0,7
+text2,20,FFD delta=5,75.4,75.0,75.7,7
+text2,20,FFD delta=7,75.8,75.7,76.0,7
+text2,20,ours PCA64 2-bit,61.6,61.0,62.1,7
+text3,20,PyTorch Flash (folded),336.6,336.2,337.0,7
+text3,20,FFD delta=5,73.9,73.7,74.0,7
+text3,20,FFD delta=7,75.2,74.7,75.4,7
+text3,20,ours PCA64 2-bit,62.1,61.5,62.4,7
+text4,20,PyTorch Flash (folded),336.5,336.1,336.8,7
+text4,20,FFD delta=5,75.7,75.4,75.9,7
+text4,20,FFD delta=7,79.1,78.9,79.6,7
+text4,20,ours PCA64 2-bit,60.6,60.1,60.9,7
+text5,20,PyTorch Flash (folded),336.4,336.2,336.8,7
+text5,20,FFD delta=5,77.3,77.2,77.6,7
+text5,20,FFD delta=7,84.1,83.9,84.4,7
+text5,20,ours PCA64 2-bit,62.0,61.5,62.1,7
+text6,20,PyTorch Flash (folded),336.4,336.2,336.5,7
+text6,20,FFD delta=5,75.6,75.4,75.6,7
+text6,20,FFD delta=7,77.7,77.4,77.8,7
+text6,20,ours PCA64 2-bit,61.5,61.1,61.6,7
+text7,20,PyTorch Flash (folded),336.4,335.8,337.3,7
+text7,20,FFD delta=5,75.5,75.4,75.7,7
+text7,20,FFD delta=7,81.7,81.4,81.9,7
+text7,20,ours PCA64 2-bit,61.9,61.5,148.5,7
+text0,21,PyTorch Flash (folded),336.3,335.8,337.1,7
+text0,21,FFD delta=5,75.5,75.2,75.7,7
+text0,21,FFD delta=7,77.4,77.1,77.6,7
+text0,21,ours PCA64 2-bit,61.1,60.8,62.0,7
+text1,21,PyTorch Flash (folded),336.7,335.9,336.8,7
+text1,21,FFD delta=5,86.9,86.6,87.8,7
+text1,21,FFD delta=7,93.4,93.0,93.7,7
+text1,21,ours PCA64 2-bit,61.3,60.8,61.8,7
+text2,21,PyTorch Flash (folded),336.2,335.9,336.8,7
+text2,21,FFD delta=5,77.3,77.1,77.5,7
+text2,21,FFD delta=7,84.3,83.9,84.5,7
+text2,21,ours PCA64 2-bit,61.6,61.1,61.9,7
+text3,21,PyTorch Flash (folded),336.3,336.0,336.7,7
+text3,21,FFD delta=5,75.5,75.4,75.7,7
+text3,21,FFD delta=7,79.8,79.5,79.9,7
+text3,21,ours PCA64 2-bit,61.6,60.7,61.7,7
+text4,21,PyTorch Flash (folded),336.4,335.9,345.5,7
+text4,21,FFD delta=5,76.8,76.5,77.1,7
+text4,21,FFD delta=7,81.7,81.4,82.0,7
+text4,21,ours PCA64 2-bit,60.7,60.3,60.8,7
+text5,21,PyTorch Flash (folded),336.7,335.4,337.6,7
+text5,21,FFD delta=5,75.5,75.3,75.6,7
+text5,21,FFD delta=7,76.2,75.9,76.7,7
+text5,21,ours PCA64 2-bit,61.7,61.4,62.5,7
+text6,21,PyTorch Flash (folded),336.4,336.1,337.3,7
+text6,21,FFD delta=5,76.1,75.7,76.3,7
+text6,21,FFD delta=7,84.1,83.3,84.3,7
+text6,21,ours PCA64 2-bit,61.3,61.0,61.7,7
+text7,21,PyTorch Flash (folded),336.6,336.2,337.0,7
+text7,21,FFD delta=5,76.7,76.5,77.2,7
+text7,21,FFD delta=7,84.2,83.8,84.4,7
+text7,21,ours PCA64 2-bit,61.2,60.9,61.5,7
+text0,22,PyTorch Flash (folded),336.0,335.6,336.6,7
+text0,22,FFD delta=5,79.8,79.7,80.1,7
+text0,22,FFD delta=7,87.2,87.1,87.7,7
+text0,22,ours PCA64 2-bit,61.0,60.7,61.2,7
+text1,22,PyTorch Flash (folded),336.2,335.7,336.8,7
+text1,22,FFD delta=5,92.1,92.1,92.6,7
+text1,22,FFD delta=7,98.4,97.6,98.9,7
+text1,22,ours PCA64 2-bit,61.0,60.6,62.9,7
+text2,22,PyTorch Flash (folded),336.5,336.3,336.9,7
+text2,22,FFD delta=5,82.4,82.1,82.6,7
+text2,22,FFD delta=7,92.7,92.2,93.9,7
+text2,22,ours PCA64 2-bit,61.3,60.5,61.9,7
+text3,22,PyTorch Flash (folded),336.4,336.2,336.5,7
+text3,22,FFD delta=5,74.3,73.9,74.4,7
+text3,22,FFD delta=7,76.9,76.8,77.4,7
+text3,22,ours PCA64 2-bit,61.2,61.0,61.6,7
+text4,22,PyTorch Flash (folded),336.4,335.9,336.8,7
+text4,22,FFD delta=5,77.0,76.7,77.2,7
+text4,22,FFD delta=7,90.4,90.1,90.9,7
+text4,22,ours PCA64 2-bit,60.8,60.0,61.4,7
+text5,22,PyTorch Flash (folded),336.4,336.2,336.8,7
+text5,22,FFD delta=5,82.0,81.8,82.3,7
+text5,22,FFD delta=7,104.2,104.1,105.0,7
+text5,22,ours PCA64 2-bit,61.4,61.1,61.5,7
+text6,22,PyTorch Flash (folded),336.5,336.0,336.5,7
+text6,22,FFD delta=5,84.1,83.8,84.2,7
+text6,22,FFD delta=7,93.4,93.0,93.9,7
+text6,22,ours PCA64 2-bit,61.2,60.9,61.3,7
+text7,22,PyTorch Flash (folded),336.5,336.2,336.9,7
+text7,22,FFD delta=5,77.3,77.2,77.7,7
+text7,22,FFD delta=7,80.7,80.3,81.1,7
+text7,22,ours PCA64 2-bit,61.6,61.4,62.0,7
+text0,23,PyTorch Flash (folded),336.4,335.8,337.3,7
+text0,23,FFD delta=5,78.3,78.1,78.9,7
+text0,23,FFD delta=7,81.8,81.6,82.1,7
+text0,23,ours PCA64 2-bit,61.4,61.1,61.4,7
+text1,23,PyTorch Flash (folded),336.3,335.8,336.6,7
+text1,23,FFD delta=5,88.4,88.1,88.6,7
+text1,23,FFD delta=7,98.3,98.0,98.6,7
+text1,23,ours PCA64 2-bit,61.2,60.8,61.4,7
+text2,23,PyTorch Flash (folded),336.1,336.0,336.4,7
+text2,23,FFD delta=5,74.7,74.2,75.0,7
+text2,23,FFD delta=7,82.0,81.7,82.2,7
+text2,23,ours PCA64 2-bit,61.5,61.1,62.1,7
+text3,23,PyTorch Flash (folded),336.2,335.8,336.8,7
+text3,23,FFD delta=5,73.6,73.5,73.8,7
+text3,23,FFD delta=7,75.6,75.4,75.9,7
+text3,23,ours PCA64 2-bit,61.3,60.6,61.6,7
+text4,23,PyTorch Flash (folded),336.5,335.9,336.8,7
+text4,23,FFD delta=5,75.6,75.3,75.8,7
+text4,23,FFD delta=7,77.6,77.3,77.7,7
+text4,23,ours PCA64 2-bit,61.1,60.7,61.2,7
+text5,23,PyTorch Flash (folded),336.5,336.1,336.8,7
+text5,23,FFD delta=5,76.0,75.7,76.2,7
+text5,23,FFD delta=7,83.6,83.3,84.1,7
+text5,23,ours PCA64 2-bit,62.0,61.4,62.2,7
+text6,23,PyTorch Flash (folded),336.3,335.6,336.7,7
+text6,23,FFD delta=5,80.0,79.8,80.1,7
+text6,23,FFD delta=7,90.1,89.9,90.7,7
+text6,23,ours PCA64 2-bit,61.0,60.6,61.5,7
+text7,23,PyTorch Flash (folded),336.4,335.6,336.7,7
+text7,23,FFD delta=5,75.7,75.6,75.9,7
+text7,23,FFD delta=7,78.2,78.0,78.5,7
+text7,23,ours PCA64 2-bit,61.3,61.0,61.6,7
+text0,24,PyTorch Flash (folded),336.5,336.1,336.8,7
+text0,24,FFD delta=5,79.1,79.0,79.4,7
+text0,24,FFD delta=7,86.7,86.2,86.9,7
+text0,24,ours PCA64 2-bit,61.2,60.8,68.7,7
+text1,24,PyTorch Flash (folded),336.4,336.0,337.0,7
+text1,24,FFD delta=5,81.2,80.7,81.5,7
+text1,24,FFD delta=7,92.5,92.3,92.9,7
+text1,24,ours PCA64 2-bit,60.8,60.5,61.3,7
+text2,24,PyTorch Flash (folded),336.8,335.9,337.1,7
+text2,24,FFD delta=5,79.6,79.4,80.0,7
+text2,24,FFD delta=7,88.9,88.7,89.3,7
+text2,24,ours PCA64 2-bit,61.2,60.8,61.3,7
+text3,24,PyTorch Flash (folded),336.7,336.3,337.1,7
+text3,24,FFD delta=5,75.3,74.9,75.5,7
+text3,24,FFD delta=7,75.4,75.2,75.7,7
+text3,24,ours PCA64 2-bit,61.3,61.1,61.5,7
+text4,24,PyTorch Flash (folded),336.6,336.0,336.9,7
+text4,24,FFD delta=5,76.1,75.8,76.4,7
+text4,24,FFD delta=7,81.3,81.1,81.6,7
+text4,24,ours PCA64 2-bit,60.8,60.6,61.0,7
+text5,24,PyTorch Flash (folded),336.4,336.0,336.7,7
+text5,24,FFD delta=5,85.9,85.5,86.2,7
+text5,24,FFD delta=7,93.6,92.9,94.1,7
+text5,24,ours PCA64 2-bit,62.1,61.7,62.4,7
+text6,24,PyTorch Flash (folded),336.9,336.2,337.4,7
+text6,24,FFD delta=5,76.1,75.8,76.4,7
+text6,24,FFD delta=7,80.9,80.5,81.1,7
+text6,24,ours PCA64 2-bit,61.1,60.1,61.3,7
+text7,24,PyTorch Flash (folded),336.5,336.3,337.0,7
+text7,24,FFD delta=5,83.2,82.9,83.7,7
+text7,24,FFD delta=7,88.9,88.6,89.6,7
+text7,24,ours PCA64 2-bit,61.3,61.1,61.6,7
+text0,25,PyTorch Flash (folded),335.9,335.3,336.4,7
+text0,25,FFD delta=5,75.6,75.4,75.7,7
+text0,25,FFD delta=7,76.0,75.5,76.7,7
+text0,25,ours PCA64 2-bit,60.6,60.4,60.9,7
+text1,25,PyTorch Flash (folded),336.4,336.0,337.2,7
+text1,25,FFD delta=5,75.9,75.9,76.1,7
+text1,25,FFD delta=7,82.5,82.4,82.7,7
+text1,25,ours PCA64 2-bit,60.8,60.3,61.4,7
+text2,25,PyTorch Flash (folded),336.4,336.0,336.6,7
+text2,25,FFD delta=5,73.6,73.4,73.8,7
+text2,25,FFD delta=7,74.1,74.0,74.3,7
+text2,25,ours PCA64 2-bit,61.2,60.9,61.5,7
+text3,25,PyTorch Flash (folded),336.3,335.9,336.6,7
+text3,25,FFD delta=5,73.4,73.2,73.8,7
+text3,25,FFD delta=7,75.5,75.3,75.8,7
+text3,25,ours PCA64 2-bit,60.6,60.4,60.9,7
+text4,25,PyTorch Flash (folded),336.5,336.1,336.8,7
+text4,25,FFD delta=5,74.0,73.9,74.1,7
+text4,25,FFD delta=7,79.6,79.3,79.8,7
+text4,25,ours PCA64 2-bit,61.0,60.7,61.2,7
+text5,25,PyTorch Flash (folded),336.4,336.2,337.0,7
+text5,25,FFD delta=5,73.6,73.2,77.2,7
+text5,25,FFD delta=7,73.8,73.6,73.8,7
+text5,25,ours PCA64 2-bit,60.9,60.4,61.3,7
+text6,25,PyTorch Flash (folded),336.4,336.0,337.1,7
+text6,25,FFD delta=5,74.9,74.5,75.2,7
+text6,25,FFD delta=7,82.0,81.6,82.4,7
+text6,25,ours PCA64 2-bit,60.8,60.8,61.1,7
+text7,25,PyTorch Flash (folded),336.4,336.3,336.7,7
+text7,25,FFD delta=5,75.3,74.9,75.6,7
+text7,25,FFD delta=7,83.8,83.5,84.2,7
+text7,25,ours PCA64 2-bit,61.3,61.1,61.5,7
+text0,26,PyTorch Flash (folded),336.3,335.5,336.6,7
+text0,26,FFD delta=5,81.9,81.8,82.3,7
+text0,26,FFD delta=7,98.3,98.0,98.6,7
+text0,26,ours PCA64 2-bit,60.4,60.3,61.0,7
+text1,26,PyTorch Flash (folded),336.4,335.9,336.9,7
+text1,26,FFD delta=5,99.4,99.1,99.9,7
+text1,26,FFD delta=7,113.9,112.9,114.2,7
+text1,26,ours PCA64 2-bit,60.9,60.3,61.1,7
+text2,26,PyTorch Flash (folded),336.2,335.8,336.6,7
+text2,26,FFD delta=5,79.3,78.9,79.9,7
+text2,26,FFD delta=7,91.4,90.9,91.8,7
+text2,26,ours PCA64 2-bit,61.3,60.7,61.7,7
+text3,26,PyTorch Flash (folded),336.1,336.1,336.4,7
+text3,26,FFD delta=5,75.4,75.1,75.7,7
+text3,26,FFD delta=7,81.6,81.2,81.8,7
+text3,26,ours PCA64 2-bit,60.6,60.0,61.0,7
+text4,26,PyTorch Flash (folded),336.4,335.9,336.7,7
+text4,26,FFD delta=5,78.4,78.2,78.7,7
+text4,26,FFD delta=7,87.1,86.7,87.3,7
+text4,26,ours PCA64 2-bit,60.8,60.5,60.9,7
+text5,26,PyTorch Flash (folded),336.8,336.7,337.3,7
+text5,26,FFD delta=5,88.8,88.2,89.0,7
+text5,26,FFD delta=7,107.2,106.9,107.6,7
+text5,26,ours PCA64 2-bit,61.8,61.7,62.2,7
+text6,26,PyTorch Flash (folded),336.7,336.2,337.2,7
+text6,26,FFD delta=5,92.0,91.8,92.3,7
+text6,26,FFD delta=7,106.2,106.0,106.6,7
+text6,26,ours PCA64 2-bit,60.8,60.5,61.1,7
+text7,26,PyTorch Flash (folded),336.7,336.3,337.2,7
+text7,26,FFD delta=5,82.2,82.0,82.5,7
+text7,26,FFD delta=7,96.0,95.8,96.4,7
+text7,26,ours PCA64 2-bit,61.3,60.5,62.0,7
+text0,27,PyTorch Flash (folded),336.5,336.2,336.9,7
+text0,27,FFD delta=5,82.3,81.9,82.3,7
+text0,27,FFD delta=7,89.8,89.6,90.7,7
+text0,27,ours PCA64 2-bit,61.3,61.0,61.5,7
+text1,27,PyTorch Flash (folded),336.5,336.0,337.1,7
+text1,27,FFD delta=5,91.9,91.3,92.1,7
+text1,27,FFD delta=7,99.4,99.1,99.6,7
+text1,27,ours PCA64 2-bit,61.2,60.8,61.4,7
+text2,27,PyTorch Flash (folded),336.3,335.7,336.7,7
+text2,27,FFD delta=5,75.4,75.0,75.8,7
+text2,27,FFD delta=7,81.6,81.0,82.0,7
+text2,27,ours PCA64 2-bit,61.3,61.2,61.8,7
+text3,27,PyTorch Flash (folded),336.6,336.6,336.9,7
+text3,27,FFD delta=5,73.6,73.5,73.8,7
+text3,27,FFD delta=7,74.0,73.9,74.0,7
+text3,27,ours PCA64 2-bit,61.4,61.1,154.3,7
+text4,27,PyTorch Flash (folded),336.6,336.4,336.9,7
+text4,27,FFD delta=5,73.9,73.7,74.0,7
+text4,27,FFD delta=7,78.4,78.2,78.7,7
+text4,27,ours PCA64 2-bit,61.5,61.1,61.7,7
+text5,27,PyTorch Flash (folded),336.5,335.9,336.9,7
+text5,27,FFD delta=5,83.5,83.3,83.7,7
+text5,27,FFD delta=7,90.7,90.1,91.3,7
+text5,27,ours PCA64 2-bit,62.1,61.8,62.3,7
+text6,27,PyTorch Flash (folded),336.6,336.1,337.0,7
+text6,27,FFD delta=5,76.0,75.8,76.1,7
+text6,27,FFD delta=7,83.2,83.1,83.5,7
+text6,27,ours PCA64 2-bit,61.2,60.8,61.4,7
+text7,27,PyTorch Flash (folded),336.4,335.9,337.1,7
+text7,27,FFD delta=5,80.0,79.8,80.2,7
+text7,27,FFD delta=7,88.3,88.0,88.6,7
+text7,27,ours PCA64 2-bit,61.8,60.9,62.6,7
+text0,28,PyTorch Flash (folded),336.6,336.2,350.5,7
+text0,28,FFD delta=5,81.2,80.4,81.7,7
+text0,28,FFD delta=7,93.9,93.6,94.1,7
+text0,28,ours PCA64 2-bit,61.1,60.5,61.5,7
+text1,28,PyTorch Flash (folded),336.4,335.9,336.8,7
+text1,28,FFD delta=5,87.7,87.4,92.9,7
+text1,28,FFD delta=7,94.2,93.5,94.6,7
+text1,28,ours PCA64 2-bit,60.9,60.8,61.0,7
+text2,28,PyTorch Flash (folded),336.5,336.3,336.8,7
+text2,28,FFD delta=5,83.0,82.6,105.4,7
+text2,28,FFD delta=7,92.8,92.5,93.3,7
+text2,28,ours PCA64 2-bit,61.4,61.0,62.5,7
+text3,28,PyTorch Flash (folded),336.6,336.0,337.0,7
+text3,28,FFD delta=5,77.5,77.4,77.9,7
+text3,28,FFD delta=7,82.2,81.9,82.5,7
+text3,28,ours PCA64 2-bit,61.2,60.8,61.8,7
+text4,28,PyTorch Flash (folded),336.4,336.2,337.1,7
+text4,28,FFD delta=5,80.7,80.7,81.3,7
+text4,28,FFD delta=7,97.4,96.6,97.8,7
+text4,28,ours PCA64 2-bit,60.9,60.8,61.1,7
+text5,28,PyTorch Flash (folded),336.8,336.4,344.8,7
+text5,28,FFD delta=5,84.1,83.9,84.4,7
+text5,28,FFD delta=7,95.6,95.2,95.8,7
+text5,28,ours PCA64 2-bit,61.7,61.1,62.5,7
+text6,28,PyTorch Flash (folded),336.4,336.2,347.6,7
+text6,28,FFD delta=5,82.7,82.4,91.7,7
+text6,28,FFD delta=7,100.1,99.4,104.9,7
+text6,28,ours PCA64 2-bit,61.3,61.1,61.9,7
+text7,28,PyTorch Flash (folded),336.5,335.8,336.8,7
+text7,28,FFD delta=5,84.4,84.3,84.8,7
+text7,28,FFD delta=7,88.7,88.3,89.0,7
+text7,28,ours PCA64 2-bit,61.2,60.6,61.9,7
+text0,29,PyTorch Flash (folded),336.7,336.5,336.9,7
+text0,29,FFD delta=5,77.9,77.7,85.0,7
+text0,29,FFD delta=7,83.3,82.7,83.8,7
+text0,29,ours PCA64 2-bit,60.9,60.5,61.2,7
+text1,29,PyTorch Flash (folded),336.5,335.5,536.9,7
+text1,29,FFD delta=5,79.7,79.1,80.1,7
+text1,29,FFD delta=7,84.7,84.1,85.1,7
+text1,29,ours PCA64 2-bit,61.2,60.9,61.4,7
+text2,29,PyTorch Flash (folded),336.7,335.8,336.9,7
+text2,29,FFD delta=5,77.5,77.3,77.8,7
+text2,29,FFD delta=7,82.9,82.5,83.1,7
+text2,29,ours PCA64 2-bit,61.7,61.3,62.2,7
+text3,29,PyTorch Flash (folded),336.6,336.0,506.8,7
+text3,29,FFD delta=5,75.7,75.5,76.0,7
+text3,29,FFD delta=7,79.1,78.8,79.2,7
+text3,29,ours PCA64 2-bit,61.2,60.8,61.5,7
+text4,29,PyTorch Flash (folded),336.3,335.9,336.9,7
+text4,29,FFD delta=5,86.6,86.3,86.8,7
+text4,29,FFD delta=7,94.9,94.6,104.3,7
+text4,29,ours PCA64 2-bit,61.4,60.6,61.8,7
+text5,29,PyTorch Flash (folded),336.3,336.1,336.5,7
+text5,29,FFD delta=5,79.3,78.9,79.4,7
+text5,29,FFD delta=7,87.5,86.5,87.7,7
+text5,29,ours PCA64 2-bit,61.6,61.1,61.9,7
+text6,29,PyTorch Flash (folded),336.6,336.0,337.4,7
+text6,29,FFD delta=5,79.4,79.1,80.0,7
+text6,29,FFD delta=7,89.0,88.8,89.6,7
+text6,29,ours PCA64 2-bit,61.7,61.5,62.5,7
+text7,29,PyTorch Flash (folded),336.5,335.9,336.8,7
+text7,29,FFD delta=5,75.7,75.3,76.1,7
+text7,29,FFD delta=7,80.2,80.1,80.5,7
+text7,29,ours PCA64 2-bit,61.3,60.9,61.8,7
+text0,30,PyTorch Flash (folded),346.5,336.9,376.0,7
+text0,30,FFD delta=5,88.0,87.5,107.5,7
+text0,30,FFD delta=7,109.0,108.8,120.2,7
+text0,30,ours PCA64 2-bit,60.7,60.6,70.9,7
+text1,30,PyTorch Flash (folded),346.0,336.6,364.8,7
+text1,30,FFD delta=5,104.2,92.5,105.0,7
+text1,30,FFD delta=7,119.2,118.1,130.4,7
+text1,30,ours PCA64 2-bit,61.4,60.9,81.1,7
+text2,30,PyTorch Flash (folded),365.1,336.1,377.8,7
+text2,30,FFD delta=5,83.5,83.0,93.3,7
+text2,30,FFD delta=7,102.9,101.9,138.0,7
+text2,30,ours PCA64 2-bit,61.5,61.1,70.3,7
+text3,30,PyTorch Flash (folded),336.8,336.3,337.1,7
+text3,30,FFD delta=5,77.1,76.8,77.2,7
+text3,30,FFD delta=7,84.5,84.3,84.8,7
+text3,30,ours PCA64 2-bit,61.6,61.2,62.2,7
+text4,30,PyTorch Flash (folded),336.4,336.0,336.6,7
+text4,30,FFD delta=5,90.8,90.6,91.2,7
+text4,30,FFD delta=7,113.5,113.1,114.2,7
+text4,30,ours PCA64 2-bit,61.1,60.9,61.2,7
+text5,30,PyTorch Flash (folded),336.9,336.2,337.6,7
+text5,30,FFD delta=5,85.2,85.1,85.6,7
+text5,30,FFD delta=7,111.6,111.5,111.8,7
+text5,30,ours PCA64 2-bit,62.4,61.4,62.5,7
+text6,30,PyTorch Flash (folded),336.8,336.4,337.0,7
+text6,30,FFD delta=5,81.7,81.6,82.1,7
+text6,30,FFD delta=7,91.3,90.8,91.5,7
+text6,30,ours PCA64 2-bit,61.4,60.7,66.2,7
+text7,30,PyTorch Flash (folded),336.5,336.0,337.0,7
+text7,30,FFD delta=5,80.9,80.6,81.4,7
+text7,30,FFD delta=7,100.4,99.4,100.6,7
+text7,30,ours PCA64 2-bit,61.6,60.5,62.0,7
+text0,31,PyTorch Flash (folded),336.8,336.1,385.5,7
+text0,31,FFD delta=5,88.8,88.2,105.0,7
+text0,31,FFD delta=7,98.3,97.5,107.7,7
+text0,31,ours PCA64 2-bit,61.0,60.3,61.4,7
+text1,31,PyTorch Flash (folded),336.7,336.0,337.3,7
+text1,31,FFD delta=5,100.1,99.9,100.2,7
+text1,31,FFD delta=7,104.7,104.3,104.7,7
+text1,31,ours PCA64 2-bit,61.3,61.1,61.6,7
+text2,31,PyTorch Flash (folded),336.6,336.2,337.0,7
+text2,31,FFD delta=5,85.9,85.6,86.0,7
+text2,31,FFD delta=7,87.8,87.6,88.3,7
+text2,31,ours PCA64 2-bit,61.7,61.5,61.9,7
+text3,31,PyTorch Flash (folded),336.5,336.2,336.9,7
+text3,31,FFD delta=5,85.1,84.8,85.4,7
+text3,31,FFD delta=7,92.9,92.6,95.8,7
+text3,31,ours PCA64 2-bit,61.4,61.0,61.7,7
+text4,31,PyTorch Flash (folded),336.3,335.9,337.5,7
+text4,31,FFD delta=5,88.5,87.8,88.9,7
+text4,31,FFD delta=7,103.2,102.9,103.7,7
+text4,31,ours PCA64 2-bit,61.8,61.4,62.2,7
+text5,31,PyTorch Flash (folded),336.4,336.0,337.1,7
+text5,31,FFD delta=5,85.3,85.0,85.5,7
+text5,31,FFD delta=7,88.9,88.7,89.1,7
+text5,31,ours PCA64 2-bit,61.8,61.1,66.4,7
+text6,31,PyTorch Flash (folded),336.3,335.6,336.6,7
+text6,31,FFD delta=5,85.5,85.3,85.7,7
+text6,31,FFD delta=7,91.4,91.2,91.6,7
+text6,31,ours PCA64 2-bit,61.2,61.0,61.7,7
+text7,31,PyTorch Flash (folded),336.1,335.7,336.8,7
+text7,31,FFD delta=5,84.8,84.6,84.9,7
+text7,31,FFD delta=7,89.4,89.2,89.6,7
+text7,31,ours PCA64 2-bit,61.2,60.3,61.5,7

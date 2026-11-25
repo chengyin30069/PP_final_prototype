@@ -1,0 +1,108 @@
+
+=== S=8192: 12 timed cells, 54 positions, 30 needles
+  PyTorch Flash (folded)   mean of cells    54.2 us  median    54.2  worst    54.5 | err 2.1e-04 | KL 3.2e-06 | top-1 54/54 | needles 30/30
+  main N=64                mean of cells   175.2 us  median   175.1  worst   175.6 | err 2.1e-04 | KL 3.4e-06 | top-1 54/54 | needles 30/30
+  shared-read (exact)      mean of cells    49.6 us  median    49.8  worst    50.0 | err 2.1e-04 | KL 3.3e-06 | top-1 54/54 | needles 30/30
+  S2ANTA-prop S=128        mean of cells    60.7 us  median    58.6  worst    69.5 | err 1.2e-01 | KL 2.0e-03 | top-1 52/54 | needles 30/30
+  S2ANTA-prop S=512        mean of cells    70.5 us  median    66.7  worst    88.6 | err 5.1e-02 | KL 2.8e-04 | top-1 54/54 | needles 30/30
+  S2ANTA-flash S=256       mean of cells    38.7 us  median    38.9  worst    39.1 | err 2.0e-01 | KL 8.5e-03 | top-1 54/54 | needles 30/30
+  S2ANTA-flash S=2048      mean of cells    51.7 us  median    51.4  worst    55.1 | err 4.4e-02 | KL 2.9e-04 | top-1 54/54 | needles 30/30
+  FFD delta=5              mean of cells    35.5 us  median    30.4  worst    52.3 | err 3.7e-01 | KL 3.3e-02 | top-1 52/54 | needles 30/30
+  FFD delta=7              mean of cells    36.9 us  median    31.7  worst    52.2 | err 2.3e-01 | KL 1.3e-02 | top-1 53/54 | needles 30/30
+  FFD delta=10             mean of cells    40.9 us  median    37.8  worst    52.3 | err 1.1e-01 | KL 1.3e-02 | top-1 53/54 | needles 30/30
+  ours 4-bit m=1024        mean of cells    38.9 us  median    39.0  worst    39.6 | err 2.2e-02 | KL 5.4e-05 | top-1 54/54 | needles 30/30
+  ours 4-bit m=4096        mean of cells    44.7 us  median    45.3  worst    47.9 | err 6.7e-03 | KL 7.6e-06 | top-1 54/54 | needles 30/30
+  ours 4-bit m=1024    vs PyTorch Flash (folded)   speed geo-mean 1.39x (min 1.37 max 1.44), ranges apart in 10/12 cells, KL ratio theirs/ours      0.1 -> speed fail KL fail needles PASS => -
+  ours 4-bit m=1024    vs S2ANTA-prop S=128        speed geo-mean 1.56x (min 1.43 max 1.77), ranges apart in 10/12 cells, KL ratio theirs/ours     36.3 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=1024    vs S2ANTA-flash S=2048      speed geo-mean 1.33x (min 1.27 max 1.41), ranges apart in 10/12 cells, KL ratio theirs/ours      5.4 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=1024    vs FFD delta=5              speed geo-mean 0.88x (min 0.68 max 1.34), ranges apart in 3/12 cells, KL ratio theirs/ours    620.9 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=1024    vs FFD delta=7              speed geo-mean 0.92x (min 0.70 max 1.34), ranges apart in 3/12 cells, KL ratio theirs/ours    245.5 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs PyTorch Flash (folded)   speed geo-mean 1.21x (min 1.13 max 1.30), ranges apart in 12/12 cells, KL ratio theirs/ours      0.4 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=4096    vs S2ANTA-prop S=128        speed geo-mean 1.36x (min 1.25 max 1.50), ranges apart in 12/12 cells, KL ratio theirs/ours    255.8 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=4096    vs S2ANTA-flash S=2048      speed geo-mean 1.16x (min 1.12 max 1.21), ranges apart in 12/12 cells, KL ratio theirs/ours     38.0 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs FFD delta=5              speed geo-mean 0.77x (min 0.58 max 1.13), ranges apart in 3/12 cells, KL ratio theirs/ours   4377.8 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs FFD delta=7              speed geo-mean 0.80x (min 0.60 max 1.13), ranges apart in 3/12 cells, KL ratio theirs/ours   1731.2 -> speed fail KL PASS needles PASS => -
+
+=== S=16384: 12 timed cells, 54 positions, 30 needles
+  PyTorch Flash (folded)   mean of cells    93.8 us  median    93.8  worst    94.0 | err 2.1e-04 | KL 3.3e-06 | top-1 54/54 | needles 30/30
+  main N=64                mean of cells   335.4 us  median   335.5  worst   335.6 | err 2.1e-04 | KL 3.3e-06 | top-1 54/54 | needles 30/30
+  shared-read (exact)      mean of cells    90.6 us  median    90.7  worst    91.0 | err 2.1e-04 | KL 2.5e-06 | top-1 54/54 | needles 30/30
+  S2ANTA-prop S=128        mean of cells    91.2 us  median    89.2  worst    99.6 | err 1.3e-01 | KL 6.2e-03 | top-1 53/54 | needles 30/30
+  S2ANTA-prop S=512        mean of cells   101.3 us  median    96.3  worst   120.6 | err 5.4e-02 | KL 5.2e-04 | top-1 54/54 | needles 30/30
+  S2ANTA-flash S=256       mean of cells    68.1 us  median    68.3  worst    69.3 | err 3.0e-01 | KL 2.5e-02 | top-1 51/54 | needles 30/30
+  S2ANTA-flash S=2048      mean of cells    80.3 us  median    79.8  worst    84.2 | err 6.7e-02 | KL 1.2e-03 | top-1 54/54 | needles 30/30
+  FFD delta=5              mean of cells    56.4 us  median    46.8  worst    92.5 | err 3.7e-01 | KL 1.4e-01 | top-1 52/54 | needles 30/30
+  FFD delta=7              mean of cells    58.9 us  median    48.1  worst    92.9 | err 2.4e-01 | KL 2.5e-02 | top-1 52/54 | needles 30/30
+  FFD delta=10             mean of cells    64.7 us  median    58.0  worst    92.8 | err 1.2e-01 | KL 7.2e-03 | top-1 53/54 | needles 30/30
+  ours 4-bit m=1024        mean of cells    46.6 us  median    46.7  worst    46.9 | err 3.0e-02 | KL 1.5e-04 | top-1 54/54 | needles 30/30
+  ours 4-bit m=4096        mean of cells    54.6 us  median    55.2  worst    56.9 | err 1.2e-02 | KL 3.3e-05 | top-1 54/54 | needles 30/30
+  ours 4-bit m=1024    vs PyTorch Flash (folded)   speed geo-mean 2.01x (min 2.00 max 2.03), ranges apart in 12/12 cells, KL ratio theirs/ours      0.0 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=1024    vs S2ANTA-prop S=128        speed geo-mean 1.95x (min 1.82 max 2.13), ranges apart in 12/12 cells, KL ratio theirs/ours     42.2 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=1024    vs S2ANTA-flash S=2048      speed geo-mean 1.72x (min 1.67 max 1.80), ranges apart in 12/12 cells, KL ratio theirs/ours      8.2 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=1024    vs FFD delta=5              speed geo-mean 1.15x (min 0.87 max 1.98), ranges apart in 5/12 cells, KL ratio theirs/ours    920.9 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=1024    vs FFD delta=7              speed geo-mean 1.20x (min 0.87 max 1.99), ranges apart in 7/12 cells, KL ratio theirs/ours    169.0 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs PyTorch Flash (folded)   speed geo-mean 1.72x (min 1.64 max 1.83), ranges apart in 12/12 cells, KL ratio theirs/ours      0.1 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=4096    vs S2ANTA-prop S=128        speed geo-mean 1.67x (min 1.57 max 1.76), ranges apart in 12/12 cells, KL ratio theirs/ours    189.2 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=4096    vs S2ANTA-flash S=2048      speed geo-mean 1.47x (min 1.44 max 1.52), ranges apart in 12/12 cells, KL ratio theirs/ours     36.7 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=4096    vs FFD delta=5              speed geo-mean 0.98x (min 0.74 max 1.63), ranges apart in 3/12 cells, KL ratio theirs/ours   4129.5 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs FFD delta=7              speed geo-mean 1.03x (min 0.74 max 1.64), ranges apart in 5/12 cells, KL ratio theirs/ours    757.8 -> speed fail KL PASS needles PASS => -
+
+=== S=32768: 12 timed cells, 54 positions, 30 needles
+  PyTorch Flash (folded)   mean of cells   173.6 us  median   173.9  worst   174.4 | err 2.1e-04 | KL 3.1e-06 | top-1 54/54 | needles 30/30
+  main N=64                mean of cells   658.0 us  median   658.3  worst   659.1 | err 2.1e-04 | KL 4.1e-06 | top-1 54/54 | needles 30/30
+  shared-read (exact)      mean of cells   171.4 us  median   171.7  worst   171.8 | err 2.1e-04 | KL 3.1e-06 | top-1 54/54 | needles 30/30
+  S2ANTA-prop S=128        mean of cells   138.0 us  median   136.6  worst   146.8 | err 1.3e-01 | KL 2.5e-03 | top-1 53/54 | needles 30/30
+  S2ANTA-prop S=512        mean of cells   149.8 us  median   145.4  worst   170.5 | err 5.5e-02 | KL 3.8e-04 | top-1 53/54 | needles 30/30
+  S2ANTA-flash S=256       mean of cells   112.6 us  median   112.7  worst   113.1 | err 4.7e-01 | KL 6.8e-02 | top-1 50/54 | needles 30/30
+  S2ANTA-flash S=2048      mean of cells   127.1 us  median   127.6  worst   130.5 | err 1.0e-01 | KL 3.4e-03 | top-1 53/54 | needles 30/30
+  FFD delta=5              mean of cells    83.4 us  median    65.7  worst   151.4 | err 4.4e-01 | KL 4.3e-02 | top-1 51/54 | needles 30/30
+  FFD delta=7              mean of cells    89.4 us  median    71.4  worst   155.4 | err 2.9e-01 | KL 1.2e-02 | top-1 52/54 | needles 30/30
+  FFD delta=10             mean of cells   100.3 us  median    87.5  worst   155.5 | err 1.5e-01 | KL 4.3e-03 | top-1 52/54 | needles 30/30
+  ours 4-bit m=1024        mean of cells    60.9 us  median    60.8  worst    61.5 | err 3.6e-02 | KL 1.4e-04 | top-1 54/54 | needles 30/30
+  ours 4-bit m=4096        mean of cells    70.4 us  median    70.9  worst    73.4 | err 1.6e-02 | KL 6.4e-05 | top-1 54/54 | needles 30/30
+  ours 4-bit m=16384       mean of cells    90.0 us  median    90.8  worst    97.1 | err 5.0e-03 | KL 6.4e-06 | top-1 54/54 | needles 30/30
+  ours 4-bit m=1024    vs PyTorch Flash (folded)   speed geo-mean 2.85x (min 2.82 max 2.87), ranges apart in 12/12 cells, KL ratio theirs/ours      0.0 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=1024    vs S2ANTA-prop S=128        speed geo-mean 2.27x (min 2.19 max 2.40), ranges apart in 12/12 cells, KL ratio theirs/ours     17.9 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=1024    vs S2ANTA-flash S=2048      speed geo-mean 2.09x (min 2.04 max 2.14), ranges apart in 12/12 cells, KL ratio theirs/ours     24.0 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=1024    vs FFD delta=5              speed geo-mean 1.25x (min 0.84 max 2.46), ranges apart in 8/12 cells, KL ratio theirs/ours    303.1 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=1024    vs FFD delta=7              speed geo-mean 1.35x (min 0.90 max 2.54), ranges apart in 9/12 cells, KL ratio theirs/ours     87.7 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs PyTorch Flash (folded)   speed geo-mean 2.47x (min 2.37 max 2.58), ranges apart in 12/12 cells, KL ratio theirs/ours      0.0 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=4096    vs S2ANTA-prop S=128        speed geo-mean 1.96x (min 1.89 max 2.01), ranges apart in 12/12 cells, KL ratio theirs/ours     39.5 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=4096    vs S2ANTA-flash S=2048      speed geo-mean 1.81x (min 1.76 max 1.85), ranges apart in 12/12 cells, KL ratio theirs/ours     52.9 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=4096    vs FFD delta=5              speed geo-mean 1.08x (min 0.74 max 2.09), ranges apart in 5/12 cells, KL ratio theirs/ours    669.1 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs FFD delta=7              speed geo-mean 1.17x (min 0.77 max 2.14), ranges apart in 6/12 cells, KL ratio theirs/ours    193.5 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=16384   vs PyTorch Flash (folded)   speed geo-mean 1.93x (min 1.79 max 2.22), ranges apart in 12/12 cells, KL ratio theirs/ours      0.5 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=16384   vs S2ANTA-prop S=128        speed geo-mean 1.54x (min 1.42 max 1.71), ranges apart in 12/12 cells, KL ratio theirs/ours    390.3 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=16384   vs S2ANTA-flash S=2048      speed geo-mean 1.42x (min 1.33 max 1.58), ranges apart in 12/12 cells, KL ratio theirs/ours    522.7 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=16384   vs FFD delta=5              speed geo-mean 0.85x (min 0.56 max 1.58), ranges apart in 3/12 cells, KL ratio theirs/ours   6614.3 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=16384   vs FFD delta=7              speed geo-mean 0.92x (min 0.57 max 1.62), ranges apart in 5/12 cells, KL ratio theirs/ours   1912.7 -> speed fail KL PASS needles PASS => -
+
+=== S=65536: 12 timed cells, 54 positions, 30 needles
+  PyTorch Flash (folded)   mean of cells   336.9 us  median   337.4  worst   338.2 | err 2.1e-04 | KL 2.7e-06 | top-1 54/54 | needles 30/30
+  main N=64                mean of cells  1299.2 us  median  1299.2  worst  1300.1 | err 2.1e-04 | KL 3.0e-06 | top-1 54/54 | needles 30/30
+  shared-read (exact)      mean of cells   328.9 us  median   328.8  worst   329.2 | err 2.1e-04 | KL 3.7e-06 | top-1 54/54 | needles 30/30
+  S2ANTA-prop S=128        mean of cells   240.7 us  median   238.2  worst   251.3 | err 1.3e-01 | KL 8.7e-03 | top-1 54/54 | needles 30/30
+  S2ANTA-prop S=512        mean of cells   252.8 us  median   248.2  worst   274.0 | err 5.7e-02 | KL 5.9e-04 | top-1 53/54 | needles 30/30
+  S2ANTA-flash S=256       mean of cells   214.8 us  median   214.8  worst   214.9 | err 7.4e-01 | KL 3.7e-01 | top-1 46/54 | needles 27/30
+  S2ANTA-flash S=2048      mean of cells   228.8 us  median   227.8  worst   233.2 | err 1.7e-01 | KL 1.1e-02 | top-1 53/54 | needles 30/30
+  FFD delta=5              mean of cells   143.1 us  median   100.2  worst   288.6 | err 4.0e-01 | KL 2.5e-02 | top-1 51/54 | needles 30/30
+  FFD delta=7              mean of cells   151.6 us  median   106.2  worst   288.9 | err 2.7e-01 | KL 1.7e-02 | top-1 52/54 | needles 30/30
+  FFD delta=10             mean of cells   171.7 us  median   144.9  worst   289.1 | err 1.4e-01 | KL 1.4e-02 | top-1 52/54 | needles 30/30
+  ours 4-bit m=1024        mean of cells    88.7 us  median    88.7  worst    89.5 | err 4.5e-02 | KL 3.0e-04 | top-1 53/54 | needles 30/30
+  ours 4-bit m=4096        mean of cells    98.3 us  median    98.3  worst   100.6 | err 2.0e-02 | KL 4.5e-05 | top-1 53/54 | needles 30/30
+  ours 4-bit m=16384       mean of cells   122.3 us  median   123.3  worst   129.3 | err 7.1e-03 | KL 9.5e-06 | top-1 53/54 | needles 30/30
+  ours 4-bit m=1024    vs PyTorch Flash (folded)   speed geo-mean 3.80x (min 3.74 max 3.84), ranges apart in 12/12 cells, KL ratio theirs/ours      0.0 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=1024    vs S2ANTA-prop S=128        speed geo-mean 2.71x (min 2.67 max 2.82), ranges apart in 12/12 cells, KL ratio theirs/ours     29.0 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=1024    vs S2ANTA-flash S=2048      speed geo-mean 2.58x (min 2.55 max 2.63), ranges apart in 12/12 cells, KL ratio theirs/ours     36.9 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=1024    vs FFD delta=5              speed geo-mean 1.40x (min 0.88 max 3.26), ranges apart in 8/12 cells, KL ratio theirs/ours     84.8 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=1024    vs FFD delta=7              speed geo-mean 1.52x (min 0.89 max 3.26), ranges apart in 10/12 cells, KL ratio theirs/ours     56.7 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs PyTorch Flash (folded)   speed geo-mean 3.43x (min 3.33 max 3.51), ranges apart in 12/12 cells, KL ratio theirs/ours      0.1 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=4096    vs S2ANTA-prop S=128        speed geo-mean 2.45x (min 2.38 max 2.50), ranges apart in 12/12 cells, KL ratio theirs/ours    193.8 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=4096    vs S2ANTA-flash S=2048      speed geo-mean 2.33x (min 2.28 max 2.35), ranges apart in 12/12 cells, KL ratio theirs/ours    246.5 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=4096    vs FFD delta=5              speed geo-mean 1.27x (min 0.79 max 2.88), ranges apart in 6/12 cells, KL ratio theirs/ours    566.6 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=4096    vs FFD delta=7              speed geo-mean 1.37x (min 0.79 max 2.89), ranges apart in 8/12 cells, KL ratio theirs/ours    379.1 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=16384   vs PyTorch Flash (folded)   speed geo-mean 2.76x (min 2.59 max 3.03), ranges apart in 12/12 cells, KL ratio theirs/ours      0.3 -> speed PASS KL fail needles PASS => -
+  ours 4-bit m=16384   vs S2ANTA-prop S=128        speed geo-mean 1.97x (min 1.86 max 2.13), ranges apart in 12/12 cells, KL ratio theirs/ours    909.8 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=16384   vs S2ANTA-flash S=2048      speed geo-mean 1.87x (min 1.78 max 2.02), ranges apart in 12/12 cells, KL ratio theirs/ours   1157.1 -> speed PASS KL PASS needles PASS => WIN
+  ours 4-bit m=16384   vs FFD delta=5              speed geo-mean 1.02x (min 0.61 max 2.28), ranges apart in 4/12 cells, KL ratio theirs/ours   2659.6 -> speed fail KL PASS needles PASS => -
+  ours 4-bit m=16384   vs FFD delta=7              speed geo-mean 1.10x (min 0.62 max 2.29), ranges apart in 5/12 cells, KL ratio theirs/ours   1779.4 -> speed fail KL PASS needles PASS => -

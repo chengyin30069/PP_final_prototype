@@ -1,0 +1,16 @@
+S=32768
+  PyTorch Flash (folded)        5543 us per step (min 5528, max 5630)  error 2.1e-04  KL 5.49e-06  top-1 104/104  keys 40
+  FFD delta=5                   1760 us per step (min 1750, max 1861)  error 4.3e-01  KL 1.25e-01  top-1 88/104  keys 40
+  FFD delta=7                   1920 us per step (min 1910, max 2063)  error 2.9e-01  KL 4.27e-02  top-1 97/104  keys 40
+  ours PCA64 2-bit              1363 us per step (min 1355, max 1436)  error 1.1e-01  KL 3.95e-03  top-1 100/104  keys 40
+  ours PCA64 2-bit m=1024       1438 us per step (min 1427, max 1566)  error 7.5e-02  KL 2.98e-03  top-1 101/104  keys 40
+  S2ANTA-prop S=128             4327 us per step (min 4316, max 4450)  error 1.4e-01  KL 6.00e-03  top-1 100/104  keys 40
+  S2ANTA-flash S=2048           4083 us per step (min 4073, max 4159)  error 1.2e-01  KL 8.03e-03  top-1 101/104  keys 40
+S=65536
+  PyTorch Flash (folded)       10762 us per step (min 10748, max 10796)  error 2.1e-04  KL 4.35e-06  top-1 104/104  keys 40
+  FFD delta=5                   2825 us per step (min 2814, max 3055)  error 4.1e-01  KL 9.51e-02  top-1 93/104  keys 40
+  FFD delta=7                   3095 us per step (min 3084, max 3262)  error 2.8e-01  KL 5.85e-02  top-1 99/104  keys 40
+  ours PCA64 2-bit              1958 us per step (min 1942, max 1991)  error 1.0e-01  KL 5.89e-03  top-1 102/104  keys 40
+  ours PCA64 2-bit m=1024       1953 us per step (min 1938, max 1984)  error 1.0e-01  KL 6.25e-03  top-1 101/104  keys 40
+  S2ANTA-prop S=128             7593 us per step (min 7580, max 7628)  error 1.4e-01  KL 7.95e-03  top-1 102/104  keys 40
+  S2ANTA-flash S=2048           7294 us per step (min 7284, max 7324)  error 1.9e-01  KL 2.24e-02  top-1 99/104  keys 40
