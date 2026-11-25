@@ -1,6 +1,6 @@
 # 共用讀取 kernel（GQA shared-read）v2
 
-**狀態：** 原型，還沒接進 `flashdecoding/`，main 的程式完全沒改。v2 的完整掃描已跑完。
+**狀態：** 原型，還沒接進 `flashdecoding/`，main 的程式完全沒改。v2 的完整掃描、預先配置 KV 的完整掃描都已跑完。
 
 ## 改了什麼
 
@@ -62,6 +62,36 @@ HF、main、v1、v2 在同一輪量，用的是沒改過的 `benchmarks/bench_te
 
 比 8K 短的長度，v2 和 main 的範圍全部重疊，看不出差別。短 context 的時間主要不在 attention kernel。
 
+## 預先配置 KV（不再每步 `torch.cat`）
+
+目前每產生一個字，`torch.cat` 都會把整條 KV 重抄一次。預先配置是先留好空位（多 320 個 token），每步只寫新的一個 token。
+第一步會把 prefill 的 KV 抄進大 buffer 一次，這個時間算在內；prefill 的 KV 本身不會被改。
+
+下表同一輪量，3 篇文章 × 3 次取中位數（tokens/s，RTX 5070 Ti）。main 取 N=64、128 較快的（B=4 只測 64），v2 固定 N=64。
+HF、main、v2 都各量「cat」和「預先配置」，所以「÷ main 預先配置」那欄是 kernel 自己的差距。
+
+| 模型 | B | 長度 | HF cat | HF 預先配置 | main cat | main 預先配置 | v2 cat | v2 預先配置 | ÷ main cat | ÷ main 預先配置 | ÷ v2 cat | 備註 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Qwen2.5 | 1 | 8K | 51.1 | 55.6 | 66.1 | 65.8 | 67.6 | 71.6 | 1.08 倍 | 1.09 倍 | 1.06 倍 | 跟 main cat 範圍重疊、跟 main 預先配置範圍重疊、跟 v2 cat 範圍重疊 |
+| Qwen2.5 | 1 | 16K | 45.2 | 45.4 | 59.1 | 55.1 | 61.6 | 63.5 | 1.07 倍 | 1.15 倍 | 1.03 倍 | 跟 main cat 範圍重疊、跟 main 預先配置範圍重疊、跟 v2 cat 範圍重疊 |
+| Qwen2.5 | 1 | 32K | 36.3 | 37.6 | 48.4 | 51.0 | 55.5 | 63.1 | 1.31 倍 | 1.24 倍 | 1.14 倍 | 跟 main cat 範圍重疊、跟 main 預先配置範圍重疊、跟 v2 cat 範圍重疊 |
+| Qwen2.5 | 1 | 64K | 21.7 | 23.4 | 37.4 | 43.8 | 47.7 | 50.9 | 1.36 倍 | 1.16 倍 | 1.07 倍 | 跟 v2 cat 範圍重疊 |
+| Llama-3.2 | 1 | 8K | 82.4 | 82.4 | 95.1 | 87.9 | 105.7 | 103.7 | 1.09 倍 | 1.18 倍 | 0.98 倍 | 跟 main cat 範圍重疊、跟 main 預先配置範圍重疊、跟 v2 cat 範圍重疊 |
+| Llama-3.2 | 1 | 16K | 68.6 | 71.0 | 83.3 | 79.8 | 90.8 | 100.3 | 1.20 倍 | 1.26 倍 | 1.11 倍 | 跟 main cat 範圍重疊、跟 v2 cat 範圍重疊 |
+| Llama-3.2 | 1 | 32K | 47.3 | 52.5 | 59.6 | 64.7 | 79.1 | 98.6 | 1.66 倍 | 1.52 倍 | 1.25 倍 | 跟 v2 cat 範圍重疊 |
+| Llama-3.2 | 1 | 64K | 27.4 | 31.6 | 34.4 | 42.5 | 70.7 | 89.0 | 2.59 倍 | 2.09 倍 | 1.26 倍 |  |
+| Qwen2.5 | 4 | 8K | 141.6 | 146.6 | 191.8 | 182.1 | 205.4 | 220.8 | 1.15 倍 | 1.21 倍 | 1.07 倍 | 跟 main cat 範圍重疊、跟 main 預先配置範圍重疊、跟 v2 cat 範圍重疊 |
+| Qwen2.5 | 4 | 16K | 86.0 | 92.5 | 155.9 | 172.8 | 177.4 | 221.1 | 1.42 倍 | 1.28 倍 | 1.25 倍 | 跟 v2 cat 範圍重疊 |
+| Qwen2.5 | 4 | 32K | 46.9 | 52.4 | 90.2 | 112.4 | 160.3 | 193.1 | 2.14 倍 | 1.72 倍 | 1.20 倍 |  |
+| Llama-3.2 | 4 | 8K | 176.2 | 198.0 | 226.4 | 252.3 | 296.1 | 358.7 | 1.58 倍 | 1.42 倍 | 1.21 倍 | 跟 v2 cat 範圍重疊 |
+| Llama-3.2 | 4 | 16K | 103.4 | 119.8 | 135.5 | 166.7 | 267.5 | 343.1 | 2.53 倍 | 2.06 倍 | 1.28 倍 |  |
+| Llama-3.2 | 4 | 32K | 55.5 | 65.7 | 76.7 | 98.4 | 169.2 | 309.3 | 4.03 倍 | 3.14 倍 | 1.83 倍 |  |
+
+![prealloc kv](figures/7_prealloc_kv.png)
+
+**採用前要先討論：** `flashdecoding/llm.py` 寫明不用 static cache，`quality.py` 的 `fork_cache` 也假設 KV 不會被原地改。真要用的話，HF 基準也要一起換成預先配置，比較才公平。
+試過另一種「分段 KV」（前段不動，只 cat 短尾巴），短測 10 組沒有一組明顯比預先配置快，所以沒有放進來。
+
 ## 圖
 
 `figures/3–6` 用我們的 `plot_tensor_parallel.py` 格式，粉紅色是 v2。粉紅色和其他線是不同輪量的，短 context 的線會上下跳，倍數請看上面同一輪的表。
@@ -82,7 +112,9 @@ HF、main、v1、v2 在同一輪量，用的是沒改過的 `benchmarks/bench_te
 | `check.py` | 正確性測試，對照 FP64 |
 | `bench_kernel.py` | 只量 kernel |
 | `full_sweep.py` | 包住 `bench_tensor_parallel.py`，讓 `--splits` 可以選 v1、v2 |
-| `results/` | 每次量測的 CSV |
+| `kv_sweep.py`、`mainstride.py` | 預先配置 KV 的量測；`mainstride.py` 是 main 的 kernel，只把「S」換成 buffer 的長度 |
+| `llm_check.py` | 真實模型：每種 KV 寫法選的字要和 HF 一樣 |
+| `results/` | 每次量測的 CSV（`kv_*` 是預先配置 KV） |
 
 ## 怎麼跑（在 repo 根目錄）
 
@@ -98,6 +130,7 @@ CUDA_VISIBLE_DEVICES=0 python experiments/shared_read_kernel/full_sweep.py --sin
 ```
 
 `--splits`：小於 1000 是 main 的 kernel；1000–1999 是 v1（1256 就是 N=256）；2000 以上是 v2（2064 就是 N=64）。
+`kv_sweep.py` 用法相同，另外多了：4000 以上是 v2＋預先配置（4064）；5001 是 HF＋預先配置；6000 以上是 main＋預先配置（6064）。
 
 ## 限制
 
@@ -106,4 +139,6 @@ CUDA_VISIBLE_DEVICES=0 python experiments/shared_read_kernel/full_sweep.py --sin
 - 64K、B=4 在 16 GB 顯存會 OOM，所以沒有量。
 - 正確性：1,350 組隨機輸入對照 FP64，最大相對誤差 2.6e-4，跟 main 一樣。真實模型 B=1（2K、8K、32K、64K）和 B=4（2K、8K）各生成 64 個 token，選的字和 HF 全部一樣。
 - v1 比 PyTorch 內建 Flash SDPA 的摺疊寫法慢 1.5–1.8 倍；v2 沒有重跑這個對照。
-- 這裡的程式已經在 RTX 5070 Ti 重新編譯測試：`check.py` 1,350 組全過，`full_sweep.py` 短試跑正常。
+- 預先配置 KV 的正確性：`llm_check.py` 兩個模型、B=1（2K 生成 400 個 token，會用完 320 個空位、重新長大一次；32K、64K 各 64 個）和 B=4（2K、8K 各 64 個），v2 cat、v2 預先配置、HF 預先配置、main 預先配置選的字都和 HF 全部一樣；HF 預先配置的 logits 逐位元相同。
+- B=1 的 tokens/s 範圍很寬：CPU 送指令的時間佔比大，量的時候電腦也有人在用。看備註欄有沒有「範圍重疊」。
+- 這裡的程式已經在 RTX 5070 Ti 清掉快取重新編譯測試：`check.py` 1,350 組全過，`full_sweep.py`、`kv_sweep.py` 短試跑正常；`results/kv_*` 就是用這裡的 `kv_sweep.py` 量的。
