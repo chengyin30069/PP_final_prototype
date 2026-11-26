@@ -1,0 +1,10 @@
+S=32768: exact reference exact N=128: 145.6, 144.8, 143.7 tok/s; approx m=512 N=64 P=32: 159.2, 158.9, 157.7 tok/s
+  ratios 1.094, 1.098, 1.097, mean 1.096, every approx trial above every exact trial: True  ->  SLIGHTLY FASTER
+  quality: next token same 375/384 (97.7 %), mean KL 0.0093, max KL 0.461  ->  PASS
+  (descriptive: attention skipped entirely, the upper bound of any attention kernel: 181.4, 180.7, 179.8 tok/s)
+  (other exact setting exact N=64: 144.2, 145.0, 142.2 tok/s)
+S=65536: exact reference exact N=128: 122.7, 122.8, 123.0 tok/s; approx m=1024 N=64 P=32: 152.2, 152.8, 152.7 tok/s
+  ratios 1.241, 1.244, 1.242, mean 1.242, every approx trial above every exact trial: True  ->  CLEARLY FASTER
+  quality: next token same 371/384 (96.6 %), mean KL 0.0144, max KL 0.312  ->  PASS
+  (descriptive: attention skipped entirely, the upper bound of any attention kernel: 180.2, 180.5, 184.3 tok/s)
+  (other exact setting exact N=64: 121.7, 122.2, 122.4 tok/s)

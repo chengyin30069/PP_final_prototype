@@ -1,0 +1,10 @@
+2026-11-26T08:58:18+08:00
+settings: 32K exact 64,128 approx 64:32; 64K exact 64,128 approx 64:32
+21506489f4b90c2e4e56c11c1d18246e164ef4ad63e99dfad9e3d0c551466733  qwen_judge.py
+1ac288872584f9ea2077f72fe59c8339d286c5d1f828752c799932f7529d63b8  qwen_bench.py
+6ef1814deafafba2c33ca60224b7661cd2151acf45dd9a34319a8ecb149bfd5a  approx_graph.py
+288c6f801bd7eeb65978e37b9ae1f4e7678061d734989580490af13588acfc4e  approx_graph.cu
+7a35779e93516f9bf4a10c1ae52829eadb3e4a39e62dac9b65403cfbab31f082  approx_graph_bind.cpp
+73b57ff7f704f6494f44fd859f5a0d9703e62088462effc45898800b57008915  gen_graph.py
+348860b506d9bf2729426ceea4094e3987a046d5e1fa057d9b5d2d9206772430  run.sh
+862240d1af6275f5a4a30d6c91a41deb943d4f58278764ee7060644c9861842a  qwen25_longbench.jsonl (the team manifest with the article token ids, not in the repo; the hash is of the local file)
