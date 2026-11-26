@@ -4,10 +4,11 @@
 
 **一句話：** 先用很小的 K「小抄」猜哪些 token 重要，只讀那些 token 的精確 FP16 K、V 來算，其他 token 用抽樣的機率補回來。
 
-**兩組實驗：**
+**三組實驗：**
 
 1. **Llama-3.1-8B，只看 attention kernel 時間**，跟 FFD、S²ANTA 比（「結果」）。
 2. **Qwen2.5-1.5B，完整解碼的 tokens/s**，跟我們最快的精確版比（「接進 Qwen2.5-1.5B」）。
+3. **Llama-3.1-8B，LongBench v2 的答題結果**，跟精確版、FFD、S²ANTA 比（「LongBench v2」）。
 
 **環境：** RTX 5070 Ti（16 GB，WSL2）、driver 610.88、CUDA 12.8、torch 2.8.0、triton 3.4.0（FFD 用）。B=1。8B 的部分：模型是真實的 Llama-3.1-8B-Instruct（FP16，從硬碟一層一層讀），K/V 都是真的；時間是**一步解碼 32 層的 attention kernel 時間加總**，每次量測前清 L2；量的時候 Windows 桌面程式同時佔約 8 GB。
 
@@ -70,6 +71,33 @@
 4. **64K 超過 Qwen2.5-1.5B 原生的 32K 位置**（跟組裡的設定一樣）。
 5. **只有 3 篇文章、一張卡、B=1。** FFD、S²ANTA 沒有接進來比 tokens/s。
 
+## LongBench v2：答案會不會變（Llama-3.1-8B）
+
+前面只看「下一個字」和 KL。這裡看的是：attention 換成近似之後，模型選的**答案**會不會變。
+
+LongBench v2 全部 503 題（四選一），用官方 0-shot 模板和官方的中間截斷（超過 32000 token 就留頭尾各 16000，387 題被截）。整段 prompt 用精確 attention prefill；最後一個 token 那一步解碼時，32 層的 attention 換成各個方法（每個方法用自己的 hidden state 走完 32 層），答案取 A–D 四個字母裡 logit 最大的。FFD、S²ANTA 用官方程式和論文設定；FFD 照它自己的模型程式呼叫（滿 128 個 token 的塊用 2-bit K＋FP8 殘差，最新不滿一塊的留 FP16）。近似 kernel 是鎖定的 8B 設定（PCA 64 維、2-bit、m = max(512, S/64)）。
+
+| 方法 | 答對 | 跟精確版選同一個答案 | 改變答案的題數 | 鎖定判定 |
+|---|---:|---:|---:|---|
+| 精確（PyTorch Flash） | 158／503（31.4%） | — | — | 檢查 OK |
+| **近似 kernel** | **158／503（31.4%）** | **97.8%** | **11** | **通過** |
+| FFD δ=5 | 157／503（31.2%） | 94.2% | 29 | 近似 kernel 比較接近精確版 |
+| FFD δ=7 | 160／503（31.8%） | 96.8% | 16 | 一樣 |
+| S²ANTA-prop S=128 | 156／503（31.0%） | 93.6% | 32 | 近似 kernel 比較接近精確版 |
+| S²ANTA-flash S=2048 | 159／503（31.6%） | 93.8% | 31 | 近似 kernel 比較接近精確版 |
+
+- **標準在回答第一題之前鎖定**（`longbench_v2/lb2_judge.py`，sha256 在 `longbench_v2/results/frozen.sha256`）。檢查：精確版答對率要在 22–36%（官方排行榜上 Llama-3.1-8B-Instruct 不用 CoT 約 30%，亂猜是 25%），而且精確 decode 跟整段 prefill 的答案相同至少 98%。「通過」：跟精確版選同一個答案至少 95%，答對率比精確版低不超過 1 點。「比較接近精確版」：選同一個答案的比例多至少 1 點，答對率比對方低不超過 1 點。
+- **差距不是運氣：** 只有近似 kernel 跟精確版同答案、和只有對方跟精確版同答案的題數，FFD δ=5 是 23 對 5，S²ANTA-prop 是 26 對 5，S²ANTA-flash 是 24 對 4（p ≤ 0.001）。FFD δ=7 是 12 對 7（p = 0.36），分不出來；不過 kernel 時間上近似 kernel 比 FFD δ=7 快 1.40 倍（32K，見「結果」）。
+- **答對率六種方法都一樣**（31.0–31.8%，跟精確版的差，95% 信賴區間都包含 0）。所以能說的是「近似 kernel 最少改變模型的答案」，**不能說「答得比較準」**。按長短、難易分組，近似 kernel 每一組的答對率都跟精確版相同（改變的 11 題剛好互相抵消）。
+- **程式檢查：** 精確 decode 跟整段 prefill 有 502／503 題答案相同，平均 KL 1e-5。
+- S²ANTA 論文的 LongBench v2 數字（SDPA 28.4、S²ANTA 28.1–28.8）用別的跑法和抽樣，不能一對一比。
+
+**LongBench v2 這部分的限制：**
+
+1. **只有選答案那一步用近似 attention，prefill 是精確的。** 測的是「會不會改變答案」，不是長篇生成會不會越走越偏。
+2. **一個模型、一張卡、一個隨機種子、B=1。** FFD、S²ANTA 只用論文設定。
+3. **這裡沒有比時間。** 一題的時間幾乎都花在 prefill；速度請看「結果」的 kernel 時間。
+
 ## 做法
 
 `approx.cu` 有六個 kernel，一步解碼跑前五個，`append` 每 64 個 token 跑一次：
@@ -86,7 +114,7 @@
 ## 限制（一定要一起講）
 
 1. **8B 只看 kernel 時間。** 完整模型的 tokens/s 只有 Qwen2.5-1.5B（見上），而且沒有跟 FFD、S²ANTA 比 tokens/s。
-2. **只有一張卡（5070 Ti）、B=1、FP16、只測下一個字。** 沒有跑 RULER、LongBench、WikiText-2、MMLU。KL 低不代表答題一定比較好。
+2. **只有一張卡（5070 Ti）、B=1、FP16。** 答題只跑了 LongBench v2，而且只有選答案那一步（見上）。沒有跑 RULER、WikiText-2、MMLU。
 3. **準備成本：** prefill 時每層約 28 ms（PCA 的 eigen 分解約 26 ms，沒有優化），32 層約 0.9 秒，只做一次。
 4. **多存一份小抄：** KV 的 3.1%（PCA 64 維 2-bit）。
 5. **短文沒有優勢：** 合成資料在 8K，PCA 版約 34 µs／層，跟 128 維版（32 µs）差不多；FFD 在 8K 更快。16K 沒量。
@@ -116,6 +144,17 @@ python experiments/approx_kernel/qwen/qwen_judge.py out
 | FFD | https://github.com/qluoluo/faster-flash-decoding ，commit `ca09458ab1536328e5f46502b27891412733cd6d` |
 | S²ANTA | https://github.com/OPUSLab/SANTA ，commit `2e5f861196ec3d634d4b64729609fa7d687937b5` |
 
+LongBench v2 還需要 HF 上的 `THUDM/LongBench-v2`（snapshot `2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9`，放在預設的 HF cache）。`lb2_methods.py` 是鎖定的原檔，路徑沒改：它在 `experiments/approx_kernel/approx_pkg/` 找 `approx.py`，在 `experiments/ext/ffd`、`experiments/ext/santa` 找官方程式。在 repo 根目錄先這樣準備（FFD、S²ANTA 再 checkout 到上表的 commit）：
+
+```
+ln -s . experiments/approx_kernel/approx_pkg
+git clone https://github.com/qluoluo/faster-flash-decoding experiments/ext/ffd
+git clone https://github.com/OPUSLab/SANTA experiments/ext/santa
+python experiments/approx_kernel/longbench_v2/lb2_bench.py out test   # 一題自己編的題目，只檢查流程
+python experiments/approx_kernel/longbench_v2/lb2_bench.py out all    # 503 題，約 1.2 小時
+python experiments/approx_kernel/longbench_v2/lb2_judge.py out 503
+```
+
 ## 檔案
 
 | 檔案 | 內容 |
@@ -125,6 +164,8 @@ python experiments/approx_kernel/qwen/qwen_judge.py out
 | `figures/` | 4：真實 8B 對 S²ANTA、FFD；5：第一次確認（128 維）；6：第二次確認（PCA 64 維）；7：Qwen2.5-1.5B 的 tokens/s |
 | `qwen/` | 接進 Qwen2.5-1.5B：CUDA Graph 版 kernel（`approx_graph.*`，由 `gen_graph.py` 產生）、量測 `qwen_bench.py`、鎖定標準 `qwen_judge.py`、測試 `test_graph.py`、畫圖 `fig_qwen.py` |
 | `qwen/results/` | `run/`：時間、品質、判定、跑之前記下的 sha256、精確模型產生的 token；`tune/`：挑 N、P 的隨機 token 量測。啟動腳本 `run.sh` 裡只有作者電腦的路徑，沒有放進來，sha256 仍在清單裡 |
+| `longbench_v2/` | LongBench v2：各方法的呼叫方式 `lb2_methods.py`、量測 `lb2_bench.py`、鎖定標準 `lb2_judge.py` |
+| `longbench_v2/results/` | `verdict.txt`：判定；`rows.jsonl`：每題每個方法選的字母和四個字母的 logit；`frozen.sha256`：跑之前記下的 sha256；`speed.txt`：先跑 5 題估時間（只用來決定跑全部還是一半）。啟動腳本 `run.sh` 裡只有作者電腦的路徑，沒有放進來，sha256 仍在清單裡 |
 | `results/` | 第一次結果（事先鎖定）、兩次確認（時間、KL、判定、文章清單）、描述性的 S²ANTA 比較 |
 | `locked/` | 鎖定時的原始檔，`frozen_*.sha256` 是跑之前記下的 sha256。檔名裡的 `ucf` 是近似 kernel 的舊工作名，為了讓 sha256 對得上所以不改。這些腳本需要自己的環境路徑，是證據，不是產品 |
 

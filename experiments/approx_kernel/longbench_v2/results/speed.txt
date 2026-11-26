@@ -1,0 +1,9 @@
+weights in pinned memory: 12 s
+speed: 5 questions, 0 already done
+1/5  S=15346  5.8 s  (mean 6.0 s, left about 0.0 h)
+Token indices sequence length is longer than the specified maximum sequence length for this model (177540 > 131072). Running this sequence through the model will result in indexing errors
+2/5  S=32039  10.5 s  (mean 8.5 s, left about 0.0 h)
+3/5  S=22571  6.9 s  (mean 8.0 s, left about 0.0 h)
+4/5  S=32037  9.4 s  (mean 9.8 s, left about 0.0 h)
+5/5  S=16045  5.1 s  (mean 8.9 s, left about 0.0 h)
+projection: all 503 about 1.2 h, half about 0.6 h (rule: half if all > 4 h)

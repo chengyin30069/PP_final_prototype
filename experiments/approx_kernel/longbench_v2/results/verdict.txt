@@ -1,0 +1,22 @@
+503 questions, mean S 29332 tokens, 387 truncated to 32000; plumbing check: exact decode = exact prefill on 99.8 %, mean KL 9.8e-06
+0. SANITY: exact accuracy 31.4 %  ->  OK
+   method                  accuracy  agreement      acc - exact, 95 % CI  top-1 is a letter
+   exact                      31.4 %     100.0 %    +0.0 [ +0.0,  +0.0] points  100.0 %
+   ours                       31.4 %      97.8 %    +0.0 [ -0.8,  +0.8] points  100.0 %
+   FFD delta=5                31.2 %      94.2 %    -0.2 [ -1.8,  +1.4] points  100.0 %
+   FFD delta=7                31.8 %      96.8 %    +0.4 [ -1.0,  +1.8] points  100.0 %
+   S2ANTA-prop S=128          31.0 %      93.6 %    -0.4 [ -2.0,  +1.2] points  100.0 %
+   S2ANTA-flash S=2048        31.6 %      93.8 %    +0.2 [ -1.6,  +2.0] points  100.0 %
+1. OURS answers not worse than exact: agreement 97.8 % (>= 95), accuracy difference +0.0 points (>= -1.0)  ->  PASS
+2. OURS vs X:
+   vs FFD delta=5          agreement 97.8 vs 94.2 (+3.6), accuracy 31.4 vs 31.2 (+0.2)  ->  CLOSER TO EXACT THAN X   (only ours agrees 23, only X agrees 5, p = 0.001)
+   vs FFD delta=7          agreement 97.8 vs 96.8 (+1.0), accuracy 31.4 vs 31.8 (-0.4)  ->  SAME   (only ours agrees 12, only X agrees 7, p = 0.359)
+   vs S2ANTA-prop S=128    agreement 97.8 vs 93.6 (+4.2), accuracy 31.4 vs 31.0 (+0.4)  ->  CLOSER TO EXACT THAN X   (only ours agrees 26, only X agrees 5, p = 0.000)
+   vs S2ANTA-flash S=2048  agreement 97.8 vs 93.8 (+4.0), accuracy 31.4 vs 31.6 (-0.2)  ->  CLOSER TO EXACT THAN X   (only ours agrees 24, only X agrees 4, p = 0.000)
+descriptive, accuracy by group (%):
+   length=long   n=108  exact 28.7  ours 28.7  FFD delta=5 26.9  FFD delta=7 26.9  S2ANTA-prop S=128 27.8  S2ANTA-flash S=2048 28.7
+   length=medium n=215  exact 28.8  ours 28.8  FFD delta=5 28.8  FFD delta=7 30.2  S2ANTA-prop S=128 28.8  S2ANTA-flash S=2048 30.2
+   length=short  n=180  exact 36.1  ours 36.1  FFD delta=5 36.7  FFD delta=7 36.7  S2ANTA-prop S=128 35.6  S2ANTA-flash S=2048 35.0
+   difficulty=easy   n=192  exact 32.8  ours 32.8  FFD delta=5 32.8  FFD delta=7 32.8  S2ANTA-prop S=128 32.3  S2ANTA-flash S=2048 33.3
+   difficulty=hard   n=311  exact 30.5  ours 30.5  FFD delta=5 30.2  FFD delta=7 31.2  S2ANTA-prop S=128 30.2  S2ANTA-flash S=2048 30.5
+reference, S2ANTA paper (Llama 8B, LongBench v2, 30K tokens, other harness): SDPA 28.4, S2ANTA-prop 28.1, S2ANTA-flash 28.8
