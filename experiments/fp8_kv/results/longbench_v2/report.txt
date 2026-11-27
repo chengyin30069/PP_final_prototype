@@ -1,0 +1,10 @@
+503 questions, mean S 29332 tokens, 387 truncated to 32000; plumbing check: exact decode = exact prefill on 99.8 %, mean KL 1.0e-05
+   method        accuracy  agreement   acc - exact, 95 % CI (paired bootstrap)   KL(exact||method) mean / max   top-1 is a letter
+   exact           31.4 %    100.0 %    +0.0 [ +0.0,  +0.0] points        0.0e+00 / 0.0e+00      100.0 %
+   fp16            31.4 %     99.8 %    +0.0 [ +0.0,  +0.0] points        9.7e-06 / 6.0e-05      100.0 %
+   fp8             31.6 %     96.6 %    +0.2 [ -0.8,  +1.2] points        2.3e-03 / 4.3e-02      100.0 %
+   length=long    (108)  exact 28.7 %  fp16 28.7 %  fp8 28.7 %
+   length=medium  (215)  exact 28.8 %  fp16 28.8 %  fp8 29.3 %
+   length=short   (180)  exact 36.1 %  fp16 36.1 %  fp8 36.1 %
+   difficulty=easy    (192)  exact 32.8 %  fp16 32.8 %  fp8 32.8 %
+   difficulty=hard    (311)  exact 30.5 %  fp16 30.5 %  fp8 30.9 %

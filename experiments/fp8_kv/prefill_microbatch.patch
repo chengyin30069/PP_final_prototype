@@ -1,0 +1,10 @@
+--- a/benchmarks/bench_tensor_parallel.py
++++ b/benchmarks/bench_tensor_parallel.py
+@@ -165,6 +165,7 @@
+ 
+ 
+ def select_prefill_batch_size(model, ids):
++    if os.environ.get("RZ_PREFILL_MB"): return int(os.environ["RZ_PREFILL_MB"])
+     for size in (4, 2):
+         try:
+             cache = prefill_cache(model, ids, size)

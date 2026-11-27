@@ -1,0 +1,1 @@
+cases 240 worst relative error {'kernel': '2.28e-04', 'quant': '1.32e-01', 'fp16': '2.27e-04'} bad 0 []
