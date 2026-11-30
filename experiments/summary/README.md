@@ -1,9 +1,12 @@
 # 結果整理
 
+English overview: [../README.md](../README.md)（英文圖在 [`figures_en/`](figures_en/)）
+
 這個資料夾只整理結果，不跑量測。`make_figures.py` 讀 `experiments/` 底下已經有的結果檔，畫出下面 6 張圖，並把圖裡的數字和倍數寫成 [`figures/summary.md`](figures/summary.md)。
 
 ```
-python experiments/summary/make_figures.py   # 在 repo 根目錄跑；需要 matplotlib 和中文字型（Noto Sans CJK TC 或 Microsoft JhengHei）
+python experiments/summary/make_figures.py             # 在 repo 根目錄跑；需要 matplotlib 和中文字型（Noto Sans CJK TC 或 Microsoft JhengHei）
+python experiments/summary/make_figures.py --lang en   # 英文版，輸出到 figures_en/
 ```
 
 - 倍數的分母是組裡的 baseline：**HF 預設**（Hugging Face 原始的 SDPA 呼叫）。

@@ -1,5 +1,7 @@
 # 近似 kernel：先粗看、再抽樣、最後精算
 
+English overview: [../README.md](../README.md)
+
 **狀態：** 原型，屬於**額外探索**，不在 proposal 的承諾裡。沒有接進 `flashdecoding/`，main 的程式完全沒改。
 
 **一句話：** 先用很小的 K「小抄」猜哪些 token 重要，只讀那些 token 的精確 FP16 K、V 來算，其他 token 用抽樣的機率補回來。

@@ -1,5 +1,7 @@
 # 共用讀取 kernel（shared-read）
 
+English overview: [../README.md](../README.md)
+
 **狀態：** 原型，還沒接進 `flashdecoding/`，main 的程式完全沒改。
 
 **重點（RTX 5070 Ti，長 context 指 64K B=1 和 32K B=4）：**
