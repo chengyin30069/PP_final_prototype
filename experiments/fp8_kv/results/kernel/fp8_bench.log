@@ -1,0 +1,18 @@
+NVIDIA GeForce RTX 4090 128 SMs
+qwen25 B=1 S=8192: FP16 17 us (482 GB/s)  FP8 14 us (299 GB/s)  speedup 1.21x
+qwen25 B=1 S=16384: FP16 26 us (635 GB/s)  FP8 20 us (436 GB/s)  speedup 1.33x
+qwen25 B=1 S=32768: FP16 44 us (757 GB/s)  FP8 30 us (585 GB/s)  speedup 1.50x
+qwen25 B=1 S=65536: FP16 79 us (846 GB/s)  FP8 50 us (693 GB/s)  speedup 1.59x
+qwen25 B=4 S=8192: FP16 43 us (780 GB/s)  FP8 27 us (633 GB/s)  speedup 1.57x
+qwen25 B=4 S=16384: FP16 78 us (860 GB/s)  FP8 46 us (754 GB/s)  speedup 1.70x
+qwen25 B=4 S=32768: FP16 148 us (904 GB/s)  FP8 82 us (841 GB/s)  speedup 1.80x
+qwen25 B=4 S=65536: FP16 289 us (930 GB/s)  FP8 155 us (893 GB/s)  speedup 1.86x
+llama32 B=1 S=8192: FP16 25 us (679 GB/s)  FP8 17 us (515 GB/s)  speedup 1.43x
+llama32 B=1 S=16384: FP16 42 us (794 GB/s)  FP8 27 us (666 GB/s)  speedup 1.58x
+llama32 B=1 S=32768: FP16 78 us (865 GB/s)  FP8 46 us (773 GB/s)  speedup 1.68x
+llama32 B=1 S=65536: FP16 148 us (907 GB/s)  FP8 83 us (855 GB/s)  speedup 1.78x
+llama32 B=4 S=8192: FP16 78 us (861 GB/s)  FP8 46 us (773 GB/s)  speedup 1.69x
+llama32 B=4 S=16384: FP16 148 us (906 GB/s)  FP8 84 us (848 GB/s)  speedup 1.76x
+llama32 B=4 S=32768: FP16 291 us (921 GB/s)  FP8 159 us (895 GB/s)  speedup 1.83x
+llama32 B=4 S=65536: FP16 572 us (939 GB/s)  FP8 313 us (911 GB/s)  speedup 1.83x
+wrote results/runs/cloud_1126_1656/fp8_kernel.csv
