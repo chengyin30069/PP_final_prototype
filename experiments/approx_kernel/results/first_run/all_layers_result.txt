@@ -1,0 +1,94 @@
+=== S=8192: 96 cells; sum over 32 layers (us), per article
+  PyTorch Flash (folded)       1736 us per step (1.00x)  per layer mean   54.2 median   54.2 min   54.0 max   54.6  articles 1736 1736 1736
+  main N=64                    5610 us per step (0.31x)  per layer mean  175.3 median  175.3 min  174.9 max  175.8  articles 5610 5610 5609
+  shared-read (exact)          1576 us per step (1.10x)  per layer mean   49.2 median   49.2 min   49.0 max   49.5  articles 1576 1576 1576
+  S2ANTA-prop S=128            1859 us per step (0.93x)  per layer mean   58.1 median   57.3 min   53.1 max   69.5  articles 1818 1843 1916
+  S2ANTA-prop S=512            2086 us per step (0.83x)  per layer mean   65.2 median   63.8 min   57.3 max   88.7  articles 2095 2018 2144
+  S2ANTA-flash S=256           1238 us per step (1.40x)  per layer mean   38.7 median   38.7 min   37.5 max   38.8  articles 1237 1238 1239
+  S2ANTA-flash S=2048          1644 us per step (1.06x)  per layer mean   51.4 median   51.0 min   48.8 max   55.2  articles 1644 1627 1662
+  FFD delta=5                   923 us per step (1.88x)  per layer mean   28.8 median   27.7 min   25.9 max   52.3  articles 928 921 919
+  FFD delta=7                   986 us per step (1.76x)  per layer mean   30.8 median   29.9 min   25.9 max   52.4  articles 997 994 968
+  FFD delta=10                 1151 us per step (1.51x)  per layer mean   36.0 median   35.9 min   25.8 max   52.5  articles 1182 1155 1118
+  ours 4-bit m=1024            1224 us per step (1.42x)  per layer mean   38.3 median   38.4 min   36.2 max   39.2  articles 1225 1223 1224
+  ours 4-bit m=4096            1395 us per step (1.24x)  per layer mean   43.6 median   43.2 min   40.3 max   47.6  articles 1392 1381 1413
+    ours 4-bit m=1024 vs S2ANTA-prop S=128   : whole step 1.52x; worst-case sums (our max vs their min) 1.43x; we are faster in 96/96 cells (clearly 95, clearly slower 0)
+    ours 4-bit m=1024 vs S2ANTA-flash S=2048 : whole step 1.34x; worst-case sums (our max vs their min) 1.24x; we are faster in 96/96 cells (clearly 95, clearly slower 0)
+    ours 4-bit m=1024 vs FFD delta=5         : whole step 0.75x; worst-case sums (our max vs their min) 0.68x; we are faster in 4/96 cells (clearly 3, clearly slower 88)
+    ours 4-bit m=1024 vs FFD delta=7         : whole step 0.81x; worst-case sums (our max vs their min) 0.72x; we are faster in 6/96 cells (clearly 6, clearly slower 88)
+    ours 4-bit m=4096 vs S2ANTA-prop S=128   : whole step 1.33x; worst-case sums (our max vs their min) 1.20x; we are faster in 96/96 cells (clearly 94, clearly slower 0)
+    ours 4-bit m=4096 vs S2ANTA-flash S=2048 : whole step 1.18x; worst-case sums (our max vs their min) 1.06x; we are faster in 96/96 cells (clearly 94, clearly slower 0)
+    ours 4-bit m=4096 vs FFD delta=5         : whole step 0.66x; worst-case sums (our max vs their min) 0.60x; we are faster in 3/96 cells (clearly 3, clearly slower 90)
+    ours 4-bit m=4096 vs FFD delta=7         : whole step 0.71x; worst-case sums (our max vs their min) 0.65x; we are faster in 4/96 cells (clearly 4, clearly slower 91)
+=== S=16384: 96 cells; sum over 32 layers (us), per article
+  PyTorch Flash (folded)       3000 us per step (1.00x)  per layer mean   93.7 median   93.7 min   93.6 max   94.0  articles 3000 3000 3000
+  main N=64                   10750 us per step (0.28x)  per layer mean  335.9 median  335.9 min  335.3 max  336.8  articles 10750 10751 10748
+  shared-read (exact)          2896 us per step (1.04x)  per layer mean   90.5 median   90.3 min   89.3 max   91.3  articles 2895 2897 2896
+  S2ANTA-prop S=128            2820 us per step (1.06x)  per layer mean   88.1 median   87.5 min   83.7 max   98.7  articles 2794 2800 2868
+  S2ANTA-prop S=512            3063 us per step (0.98x)  per layer mean   95.7 median   94.5 min   88.4 max  121.0  articles 3079 2987 3122
+  S2ANTA-flash S=256           2194 us per step (1.37x)  per layer mean   68.6 median   68.8 min   66.1 max   70.2  articles 2192 2199 2190
+  S2ANTA-flash S=2048          2539 us per step (1.18x)  per layer mean   79.3 median   79.2 min   74.6 max   86.1  articles 2539 2517 2560
+  FFD delta=5                  1392 us per step (2.15x)  per layer mean   43.5 median   40.9 min   38.0 max   92.1  articles 1394 1382 1401
+  FFD delta=7                  1482 us per step (2.02x)  per layer mean   46.3 median   43.8 min   37.8 max   92.6  articles 1494 1467 1485
+  FFD delta=10                 1739 us per step (1.73x)  per layer mean   54.3 median   53.1 min   38.5 max   92.8  articles 1793 1717 1706
+  ours 4-bit m=1024            1497 us per step (2.00x)  per layer mean   46.8 median   46.8 min   46.3 max   47.3  articles 1497 1497 1497
+  ours 4-bit m=4096            1739 us per step (1.73x)  per layer mean   54.3 median   54.4 min   50.8 max   57.5  articles 1737 1724 1756
+    ours 4-bit m=1024 vs S2ANTA-prop S=128   : whole step 1.88x; worst-case sums (our max vs their min) 1.66x; we are faster in 96/96 cells (clearly 95, clearly slower 0)
+    ours 4-bit m=1024 vs S2ANTA-flash S=2048 : whole step 1.70x; worst-case sums (our max vs their min) 1.52x; we are faster in 96/96 cells (clearly 94, clearly slower 0)
+    ours 4-bit m=1024 vs FFD delta=5         : whole step 0.93x; worst-case sums (our max vs their min) 0.83x; we are faster in 10/96 cells (clearly 7, clearly slower 80)
+    ours 4-bit m=1024 vs FFD delta=7         : whole step 0.99x; worst-case sums (our max vs their min) 0.89x; we are faster in 30/96 cells (clearly 22, clearly slower 58)
+    ours 4-bit m=4096 vs S2ANTA-prop S=128   : whole step 1.62x; worst-case sums (our max vs their min) 1.51x; we are faster in 96/96 cells (clearly 94, clearly slower 0)
+    ours 4-bit m=4096 vs S2ANTA-flash S=2048 : whole step 1.46x; worst-case sums (our max vs their min) 1.36x; we are faster in 96/96 cells (clearly 94, clearly slower 0)
+    ours 4-bit m=4096 vs FFD delta=5         : whole step 0.80x; worst-case sums (our max vs their min) 0.74x; we are faster in 3/96 cells (clearly 3, clearly slower 88)
+    ours 4-bit m=4096 vs FFD delta=7         : whole step 0.85x; worst-case sums (our max vs their min) 0.79x; we are faster in 10/96 cells (clearly 10, clearly slower 83)
+=== S=32768: 96 cells; sum over 32 layers (us), per article
+  PyTorch Flash (folded)       5551 us per step (1.00x)  per layer mean  173.5 median  173.8 min  171.9 max  175.1  articles 5548 5557 5548
+  main N=64                   21061 us per step (0.26x)  per layer mean  658.2 median  658.6 min  654.9 max  659.1  articles 21059 21062 21062
+  shared-read (exact)          5487 us per step (1.01x)  per layer mean  171.5 median  171.7 min  168.6 max  171.9  articles 5486 5491 5484
+  S2ANTA-prop S=128            4344 us per step (1.28x)  per layer mean  135.8 median  135.2 min  130.2 max  146.9  articles 4333 4321 4379
+  S2ANTA-prop S=512            4612 us per step (1.20x)  per layer mean  144.1 median  143.1 min  136.8 max  170.7  articles 4656 4524 4655
+  S2ANTA-flash S=256           3590 us per step (1.55x)  per layer mean  112.2 median  112.3 min  110.7 max  113.0  articles 3589 3586 3595
+  S2ANTA-flash S=2048          4038 us per step (1.37x)  per layer mean  126.2 median  125.7 min  122.2 max  131.0  articles 4041 4017 4056
+  FFD delta=5                  1878 us per step (2.96x)  per layer mean   58.7 median   55.0 min   50.8 max  151.4  articles 1883 1841 1910
+  FFD delta=7                  2002 us per step (2.77x)  per layer mean   62.6 median   57.1 min   50.8 max  155.5  articles 2015 1935 2055
+  FFD delta=10                 2433 us per step (2.28x)  per layer mean   76.0 median   70.0 min   50.8 max  155.6  articles 2528 2253 2519
+  ours 4-bit m=1024            1943 us per step (2.86x)  per layer mean   60.7 median   60.7 min   59.9 max   61.5  articles 1945 1942 1942
+  ours 4-bit m=4096            2222 us per step (2.50x)  per layer mean   69.4 median   69.2 min   66.1 max   73.3  articles 2227 2203 2235
+  ours 4-bit m=16384           2800 us per step (1.98x)  per layer mean   87.5 median   87.2 min   75.9 max  100.6  articles 2811 2685 2903
+    ours 4-bit m=1024 vs S2ANTA-prop S=128   : whole step 2.24x; worst-case sums (our max vs their min) 2.04x; we are faster in 96/96 cells (clearly 94, clearly slower 0)
+    ours 4-bit m=1024 vs S2ANTA-flash S=2048 : whole step 2.08x; worst-case sums (our max vs their min) 1.89x; we are faster in 96/96 cells (clearly 94, clearly slower 0)
+    ours 4-bit m=1024 vs FFD delta=5         : whole step 0.97x; worst-case sums (our max vs their min) 0.88x; we are faster in 15/96 cells (clearly 13, clearly slower 76)
+    ours 4-bit m=1024 vs FFD delta=7         : whole step 1.03x; worst-case sums (our max vs their min) 0.96x; we are faster in 31/96 cells (clearly 28, clearly slower 64)
+    ours 4-bit m=4096 vs S2ANTA-prop S=128   : whole step 1.96x; worst-case sums (our max vs their min) 1.94x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=4096 vs S2ANTA-flash S=2048 : whole step 1.82x; worst-case sums (our max vs their min) 1.80x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=4096 vs FFD delta=5         : whole step 0.85x; worst-case sums (our max vs their min) 0.83x; we are faster in 6/96 cells (clearly 5, clearly slower 87)
+    ours 4-bit m=4096 vs FFD delta=7         : whole step 0.90x; worst-case sums (our max vs their min) 0.87x; we are faster in 16/96 cells (clearly 12, clearly slower 78)
+    ours 4-bit m=16384 vs S2ANTA-prop S=128   : whole step 1.55x; worst-case sums (our max vs their min) 1.50x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=16384 vs S2ANTA-flash S=2048 : whole step 1.44x; worst-case sums (our max vs their min) 1.39x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=16384 vs FFD delta=5         : whole step 0.67x; worst-case sums (our max vs their min) 0.65x; we are faster in 3/96 cells (clearly 3, clearly slower 91)
+    ours 4-bit m=16384 vs FFD delta=7         : whole step 0.71x; worst-case sums (our max vs their min) 0.70x; we are faster in 6/96 cells (clearly 6, clearly slower 90)
+=== S=65536: 96 cells; sum over 32 layers (us), per article
+  PyTorch Flash (folded)      10805 us per step (1.00x)  per layer mean  337.6 median  337.6 min  334.6 max  338.9  articles 10804 10803 10807
+  main N=64                   41583 us per step (0.26x)  per layer mean 1299.5 median 1299.5 min 1297.4 max 1300.4  articles 41583 41584 41583
+  shared-read (exact)         10520 us per step (1.03x)  per layer mean  328.8 median  328.8 min  328.4 max  329.4  articles 10520 10520 10520
+  S2ANTA-prop S=128            7611 us per step (1.42x)  per layer mean  237.9 median  237.4 min  232.6 max  249.9  articles 7594 7591 7649
+  S2ANTA-prop S=512            7895 us per step (1.37x)  per layer mean  246.7 median  245.6 min  239.0 max  274.3  articles 7931 7813 7940
+  S2ANTA-flash S=256           6876 us per step (1.57x)  per layer mean  214.9 median  214.9 min  214.7 max  215.1  articles 6875 6875 6876
+  S2ANTA-flash S=2048          7273 us per step (1.49x)  per layer mean  227.3 median  226.6 min  221.8 max  233.3  articles 7293 7246 7281
+  FFD delta=5                  2883 us per step (3.75x)  per layer mean   90.1 median   81.8 min   75.6 max  288.6  articles 2913 2882 2855
+  FFD delta=7                  3162 us per step (3.42x)  per layer mean   98.8 median   89.2 min   75.6 max  289.1  articles 3275 3085 3126
+  FFD delta=10                 4007 us per step (2.70x)  per layer mean  125.2 median  115.3 min   75.6 max  289.2  articles 4312 3830 3880
+  ours 4-bit m=1024            2837 us per step (3.81x)  per layer mean   88.7 median   88.7 min   87.9 max   90.0  articles 2840 2836 2835
+  ours 4-bit m=4096            3127 us per step (3.46x)  per layer mean   97.7 median   98.2 min   93.0 max  101.1  articles 3138 3109 3133
+  ours 4-bit m=16384           3830 us per step (2.82x)  per layer mean  119.7 median  119.9 min  103.9 max  134.8  articles 3873 3702 3915
+    ours 4-bit m=1024 vs S2ANTA-prop S=128   : whole step 2.68x; worst-case sums (our max vs their min) 2.66x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=1024 vs S2ANTA-flash S=2048 : whole step 2.56x; worst-case sums (our max vs their min) 2.54x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=1024 vs FFD delta=5         : whole step 1.02x; worst-case sums (our max vs their min) 1.00x; we are faster in 21/96 cells (clearly 18, clearly slower 70)
+    ours 4-bit m=1024 vs FFD delta=7         : whole step 1.11x; worst-case sums (our max vs their min) 1.08x; we are faster in 49/96 cells (clearly 48, clearly slower 46)
+    ours 4-bit m=4096 vs S2ANTA-prop S=128   : whole step 2.43x; worst-case sums (our max vs their min) 2.34x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=4096 vs S2ANTA-flash S=2048 : whole step 2.33x; worst-case sums (our max vs their min) 2.23x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=4096 vs FFD delta=5         : whole step 0.92x; worst-case sums (our max vs their min) 0.87x; we are faster in 7/96 cells (clearly 6, clearly slower 84)
+    ours 4-bit m=4096 vs FFD delta=7         : whole step 1.01x; worst-case sums (our max vs their min) 0.95x; we are faster in 35/96 cells (clearly 30, clearly slower 60)
+    ours 4-bit m=16384 vs S2ANTA-prop S=128   : whole step 1.99x; worst-case sums (our max vs their min) 1.93x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=16384 vs S2ANTA-flash S=2048 : whole step 1.90x; worst-case sums (our max vs their min) 1.84x; we are faster in 96/96 cells (clearly 96, clearly slower 0)
+    ours 4-bit m=16384 vs FFD delta=5         : whole step 0.75x; worst-case sums (our max vs their min) 0.72x; we are faster in 4/96 cells (clearly 4, clearly slower 90)
+    ours 4-bit m=16384 vs FFD delta=7         : whole step 0.83x; worst-case sums (our max vs their min) 0.79x; we are faster in 10/96 cells (clearly 9, clearly slower 85)

@@ -1,0 +1,261 @@
+model,batch_size,seq_len,method,trial,decode_ms,tokens_per_second,same_token_as_hf
+llama32,1,65536,HF DynamicCache (torch.cat),0,4626.03,27.67,128/128
+llama32,1,65536,"HF prealloc, sliced (code 5001)",0,4358.31,29.37,128/128
+llama32,1,65536,main prealloc,0,2972.66,43.06,128/128
+llama32,1,65536,shared-read prealloc,0,1282.17,99.83,128/128
+llama32,1,65536,main prealloc + Graph,0,3120.79,41.02,128/128
+llama32,1,65536,shared-read prealloc + Graph,0,857.13,149.34,128/128
+llama32,1,65536,HF StaticCache,0,10098.61,12.68,128/128
+llama32,1,65536,HF StaticCache + torch.compile,0,9411.49,13.6,128/128
+llama32,1,65536,HF DynamicCache (torch.cat),1,4734.35,27.04,128/128
+llama32,1,65536,"HF prealloc, sliced (code 5001)",1,4031.15,31.75,128/128
+llama32,1,65536,main prealloc,1,3022.02,42.36,128/128
+llama32,1,65536,shared-read prealloc,1,1291.38,99.12,128/128
+llama32,1,65536,main prealloc + Graph,1,3068.52,41.71,128/128
+llama32,1,65536,shared-read prealloc + Graph,1,840.31,152.32,128/128
+llama32,1,65536,HF StaticCache,1,9954.91,12.86,128/128
+llama32,1,65536,HF StaticCache + torch.compile,1,9663.23,13.25,128/128
+llama32,1,65536,HF DynamicCache (torch.cat),2,4792.43,26.71,128/128
+llama32,1,65536,"HF prealloc, sliced (code 5001)",2,4267.28,30.0,128/128
+llama32,1,65536,main prealloc,2,3113.98,41.1,128/128
+llama32,1,65536,shared-read prealloc,2,1488.99,85.96,128/128
+llama32,1,65536,main prealloc + Graph,2,3142.05,40.74,128/128
+llama32,1,65536,shared-read prealloc + Graph,2,856.46,149.45,128/128
+llama32,1,65536,HF StaticCache,2,10043.28,12.74,128/128
+llama32,1,65536,HF StaticCache + torch.compile,2,9496.14,13.48,128/128
+llama32,1,65536,HF DynamicCache (torch.cat),3,4865.07,26.31,128/128
+llama32,1,65536,"HF prealloc, sliced (code 5001)",3,4158.45,30.78,128/128
+llama32,1,65536,main prealloc,3,3059.57,41.84,128/128
+llama32,1,65536,shared-read prealloc,3,1365.59,93.73,128/128
+llama32,1,65536,main prealloc + Graph,3,3180.38,40.25,128/128
+llama32,1,65536,shared-read prealloc + Graph,3,864.32,148.09,128/128
+llama32,1,65536,HF StaticCache,3,9928.93,12.89,128/128
+llama32,1,65536,HF StaticCache + torch.compile,3,9355.29,13.68,128/128
+llama32,1,65536,HF DynamicCache (torch.cat),4,4724.69,27.09,128/128
+llama32,1,65536,"HF prealloc, sliced (code 5001)",4,4021.3,31.83,128/128
+llama32,1,65536,main prealloc,4,3007.54,42.56,128/128
+llama32,1,65536,shared-read prealloc,4,1650.89,77.53,128/128
+llama32,1,65536,main prealloc + Graph,4,3018.08,42.41,128/128
+llama32,1,65536,shared-read prealloc + Graph,4,842.96,151.85,128/128
+llama32,1,65536,HF StaticCache,4,9854.74,12.99,128/128
+llama32,1,65536,HF StaticCache + torch.compile,4,9278.84,13.79,128/128
+llama32,1,8192,HF DynamicCache (torch.cat),0,1674.19,76.45,128/128
+llama32,1,8192,"HF prealloc, sliced (code 5001)",0,1629.39,78.56,128/128
+llama32,1,8192,main prealloc,0,1499.56,85.36,128/128
+llama32,1,8192,shared-read prealloc,0,1527.58,83.79,128/128
+llama32,1,8192,main prealloc + Graph,0,843.28,151.79,128/128
+llama32,1,8192,shared-read prealloc + Graph,0,550.67,232.44,128/128
+llama32,1,8192,HF StaticCache,0,1981.4,64.6,128/128
+llama32,1,8192,HF StaticCache + torch.compile,0,1515.0,84.49,128/128
+llama32,1,8192,HF DynamicCache (torch.cat),1,1406.69,90.99,128/128
+llama32,1,8192,"HF prealloc, sliced (code 5001)",1,1273.42,100.52,128/128
+llama32,1,8192,main prealloc,1,1162.46,110.11,128/128
+llama32,1,8192,shared-read prealloc,1,1092.48,117.16,128/128
+llama32,1,8192,main prealloc + Graph,1,841.53,152.1,128/128
+llama32,1,8192,shared-read prealloc + Graph,1,544.74,234.97,128/128
+llama32,1,8192,HF StaticCache,1,1972.51,64.89,128/128
+llama32,1,8192,HF StaticCache + torch.compile,1,1539.05,83.17,128/128
+llama32,1,8192,HF DynamicCache (torch.cat),2,1772.74,72.2,128/128
+llama32,1,8192,"HF prealloc, sliced (code 5001)",2,1567.18,81.68,128/128
+llama32,1,8192,main prealloc,2,1515.41,84.47,128/128
+llama32,1,8192,shared-read prealloc,2,1560.97,82.0,128/128
+llama32,1,8192,main prealloc + Graph,2,850.89,150.43,128/128
+llama32,1,8192,shared-read prealloc + Graph,2,554.53,230.83,128/128
+llama32,1,8192,HF StaticCache,2,2010.86,63.65,128/128
+llama32,1,8192,HF StaticCache + torch.compile,2,1578.5,81.09,128/128
+llama32,1,8192,HF DynamicCache (torch.cat),3,1453.89,88.04,128/128
+llama32,1,8192,"HF prealloc, sliced (code 5001)",3,1309.66,97.74,128/128
+llama32,1,8192,main prealloc,3,1713.72,74.69,128/128
+llama32,1,8192,shared-read prealloc,3,1079.83,118.54,128/128
+llama32,1,8192,main prealloc + Graph,3,840.64,152.26,128/128
+llama32,1,8192,shared-read prealloc + Graph,3,550.21,232.64,128/128
+llama32,1,8192,HF StaticCache,3,1993.42,64.21,128/128
+llama32,1,8192,HF StaticCache + torch.compile,3,1552.68,82.44,128/128
+llama32,1,8192,HF DynamicCache (torch.cat),4,1711.45,74.79,128/128
+llama32,1,8192,"HF prealloc, sliced (code 5001)",4,1661.33,77.05,128/128
+llama32,1,8192,main prealloc,4,1366.88,93.64,128/128
+llama32,1,8192,shared-read prealloc,4,1159.79,110.36,128/128
+llama32,1,8192,main prealloc + Graph,4,834.47,153.39,128/128
+llama32,1,8192,shared-read prealloc + Graph,4,543.85,235.36,128/128
+llama32,1,8192,HF StaticCache,4,1988.85,64.36,128/128
+llama32,1,8192,HF StaticCache + torch.compile,4,1543.79,82.91,128/128
+llama32,4,32768,HF StaticCache,0,9327.28,54.89,not checked
+llama32,4,32768,HF StaticCache + torch.compile,0,8430.7,60.73,not checked
+llama32,4,32768,HF StaticCache,1,9155.81,55.92,not checked
+llama32,4,32768,HF StaticCache + torch.compile,1,8580.11,59.67,not checked
+llama32,4,32768,HF StaticCache,2,9253.72,55.33,not checked
+llama32,4,32768,HF StaticCache + torch.compile,2,8437.85,60.68,not checked
+llama32,4,32768,HF StaticCache,3,9187.21,55.73,not checked
+llama32,4,32768,HF StaticCache + torch.compile,3,8589.87,59.61,not checked
+llama32,4,32768,HF StaticCache,4,9213.66,55.57,not checked
+llama32,4,32768,HF StaticCache + torch.compile,4,8408.02,60.89,not checked
+llama32,4,8192,HF DynamicCache (torch.cat),0,2819.15,181.61,512/512
+llama32,4,8192,"HF prealloc, sliced (code 5001)",0,2514.78,203.6,512/512
+llama32,4,8192,main prealloc,0,1934.09,264.72,512/512
+llama32,4,8192,shared-read prealloc,0,1385.81,369.46,512/512
+llama32,4,8192,main prealloc + Graph,0,1633.54,313.43,512/512
+llama32,4,8192,shared-read prealloc + Graph,0,693.16,738.65,512/512
+llama32,4,8192,HF StaticCache,0,2940.68,174.11,512/512
+llama32,4,8192,HF StaticCache + torch.compile,0,2495.42,205.18,512/512
+llama32,4,8192,HF DynamicCache (torch.cat),1,2868.63,178.48,512/512
+llama32,4,8192,"HF prealloc, sliced (code 5001)",1,2573.74,198.93,512/512
+llama32,4,8192,main prealloc,1,1980.61,258.51,512/512
+llama32,4,8192,shared-read prealloc,1,1378.64,371.38,512/512
+llama32,4,8192,main prealloc + Graph,1,1647.18,310.83,512/512
+llama32,4,8192,shared-read prealloc + Graph,1,699.2,732.26,512/512
+llama32,4,8192,HF StaticCache,1,3004.53,170.41,512/512
+llama32,4,8192,HF StaticCache + torch.compile,1,2542.86,201.35,512/512
+llama32,4,8192,HF DynamicCache (torch.cat),2,2852.36,179.5,512/512
+llama32,4,8192,"HF prealloc, sliced (code 5001)",2,2560.1,199.99,512/512
+llama32,4,8192,main prealloc,2,2022.57,253.14,512/512
+llama32,4,8192,shared-read prealloc,2,1167.79,438.44,512/512
+llama32,4,8192,main prealloc + Graph,2,1666.62,307.21,512/512
+llama32,4,8192,shared-read prealloc + Graph,2,709.5,721.63,512/512
+llama32,4,8192,HF StaticCache,2,3050.47,167.84,512/512
+llama32,4,8192,HF StaticCache + torch.compile,2,2531.19,202.28,512/512
+llama32,4,8192,HF DynamicCache (torch.cat),3,2875.06,178.08,512/512
+llama32,4,8192,"HF prealloc, sliced (code 5001)",3,2586.99,197.91,512/512
+llama32,4,8192,main prealloc,3,1995.11,256.63,512/512
+llama32,4,8192,shared-read prealloc,3,1390.61,368.18,512/512
+llama32,4,8192,main prealloc + Graph,3,1639.81,312.23,512/512
+llama32,4,8192,shared-read prealloc + Graph,3,695.8,735.84,512/512
+llama32,4,8192,HF StaticCache,3,2985.06,171.52,512/512
+llama32,4,8192,HF StaticCache + torch.compile,3,2406.56,212.75,512/512
+llama32,4,8192,HF DynamicCache (torch.cat),4,2861.21,178.95,512/512
+llama32,4,8192,"HF prealloc, sliced (code 5001)",4,2570.95,199.15,512/512
+llama32,4,8192,main prealloc,4,1987.02,257.67,512/512
+llama32,4,8192,shared-read prealloc,4,1637.2,312.73,512/512
+llama32,4,8192,main prealloc + Graph,4,1679.31,304.89,512/512
+llama32,4,8192,shared-read prealloc + Graph,4,709.21,721.93,512/512
+llama32,4,8192,HF StaticCache,4,3043.62,168.22,512/512
+llama32,4,8192,HF StaticCache + torch.compile,4,2510.81,203.92,512/512
+qwen25,1,65536,HF DynamicCache (torch.cat),0,5833.32,21.94,128/128
+qwen25,1,65536,"HF prealloc, sliced (code 5001)",0,5344.41,23.95,128/128
+qwen25,1,65536,main prealloc,0,2955.34,43.31,127/128
+qwen25,1,65536,shared-read prealloc,0,2795.04,45.8,128/128
+qwen25,1,65536,main prealloc + Graph,0,2321.61,55.13,128/128
+qwen25,1,65536,shared-read prealloc + Graph,0,1052.08,121.66,128/128
+qwen25,1,65536,HF StaticCache,0,18668.08,6.86,128/128
+qwen25,1,65536,HF StaticCache + torch.compile,0,18483.33,6.93,128/128
+qwen25,1,65536,HF DynamicCache (torch.cat),1,5839.24,21.92,128/128
+qwen25,1,65536,"HF prealloc, sliced (code 5001)",1,5373.25,23.82,128/128
+qwen25,1,65536,main prealloc,1,2867.26,44.64,127/128
+qwen25,1,65536,shared-read prealloc,1,1821.15,70.29,128/128
+qwen25,1,65536,main prealloc + Graph,1,2308.33,55.45,128/128
+qwen25,1,65536,shared-read prealloc + Graph,1,1045.51,122.43,128/128
+qwen25,1,65536,HF StaticCache,1,18671.74,6.86,128/128
+qwen25,1,65536,HF StaticCache + torch.compile,1,18443.48,6.94,128/128
+qwen25,1,65536,HF DynamicCache (torch.cat),2,5814.06,22.02,128/128
+qwen25,1,65536,"HF prealloc, sliced (code 5001)",2,5456.16,23.46,128/128
+qwen25,1,65536,main prealloc,2,2982.64,42.91,127/128
+qwen25,1,65536,shared-read prealloc,2,2839.97,45.07,128/128
+qwen25,1,65536,main prealloc + Graph,2,2316.2,55.26,128/128
+qwen25,1,65536,shared-read prealloc + Graph,2,1048.31,122.1,128/128
+qwen25,1,65536,HF StaticCache,2,18528.67,6.91,128/128
+qwen25,1,65536,HF StaticCache + torch.compile,2,18505.08,6.92,128/128
+qwen25,1,65536,HF DynamicCache (torch.cat),3,5795.64,22.09,128/128
+qwen25,1,65536,"HF prealloc, sliced (code 5001)",3,5346.91,23.94,128/128
+qwen25,1,65536,main prealloc,3,2886.94,44.34,127/128
+qwen25,1,65536,shared-read prealloc,3,2131.93,60.04,128/128
+qwen25,1,65536,main prealloc + Graph,3,2308.12,55.46,128/128
+qwen25,1,65536,shared-read prealloc + Graph,3,1052.13,121.66,128/128
+qwen25,1,65536,HF StaticCache,3,18743.02,6.83,128/128
+qwen25,1,65536,HF StaticCache + torch.compile,3,18662.43,6.86,128/128
+qwen25,1,65536,HF DynamicCache (torch.cat),4,5794.18,22.09,128/128
+qwen25,1,65536,"HF prealloc, sliced (code 5001)",4,5327.11,24.03,128/128
+qwen25,1,65536,main prealloc,4,2898.32,44.16,127/128
+qwen25,1,65536,shared-read prealloc,4,2645.09,48.39,128/128
+qwen25,1,65536,main prealloc + Graph,4,2307.5,55.47,128/128
+qwen25,1,65536,shared-read prealloc + Graph,4,1052.08,121.66,128/128
+qwen25,1,65536,HF StaticCache,4,18660.43,6.86,128/128
+qwen25,1,65536,HF StaticCache + torch.compile,4,18416.06,6.95,128/128
+qwen25,1,8192,HF DynamicCache (torch.cat),0,2758.16,46.41,128/128
+qwen25,1,8192,"HF prealloc, sliced (code 5001)",0,2474.56,51.73,128/128
+qwen25,1,8192,main prealloc,0,2682.49,47.72,128/128
+qwen25,1,8192,shared-read prealloc,0,2500.93,51.18,128/128
+qwen25,1,8192,main prealloc + Graph,0,937.47,136.54,128/128
+qwen25,1,8192,shared-read prealloc + Graph,0,769.77,166.28,128/128
+qwen25,1,8192,HF StaticCache,0,3485.35,36.73,128/128
+qwen25,1,8192,HF StaticCache + torch.compile,0,2683.98,47.69,128/128
+qwen25,1,8192,HF DynamicCache (torch.cat),1,2734.95,46.8,128/128
+qwen25,1,8192,"HF prealloc, sliced (code 5001)",1,2285.62,56.0,128/128
+qwen25,1,8192,main prealloc,1,2265.77,56.49,128/128
+qwen25,1,8192,shared-read prealloc,1,1819.42,70.35,128/128
+qwen25,1,8192,main prealloc + Graph,1,950.98,134.6,128/128
+qwen25,1,8192,shared-read prealloc + Graph,1,780.21,164.06,128/128
+qwen25,1,8192,HF StaticCache,1,3530.86,36.25,128/128
+qwen25,1,8192,HF StaticCache + torch.compile,1,2703.57,47.34,128/128
+qwen25,1,8192,HF DynamicCache (torch.cat),2,2530.29,50.59,128/128
+qwen25,1,8192,"HF prealloc, sliced (code 5001)",2,2359.04,54.26,128/128
+qwen25,1,8192,main prealloc,2,1949.4,65.66,128/128
+qwen25,1,8192,shared-read prealloc,2,1660.27,77.1,128/128
+qwen25,1,8192,main prealloc + Graph,2,938.47,136.39,128/128
+qwen25,1,8192,shared-read prealloc + Graph,2,771.49,165.91,128/128
+qwen25,1,8192,HF StaticCache,2,3498.55,36.59,128/128
+qwen25,1,8192,HF StaticCache + torch.compile,2,2696.01,47.48,128/128
+qwen25,1,8192,HF DynamicCache (torch.cat),3,2525.49,50.68,128/128
+qwen25,1,8192,"HF prealloc, sliced (code 5001)",3,2728.3,46.92,128/128
+qwen25,1,8192,main prealloc,3,1833.57,69.81,128/128
+qwen25,1,8192,shared-read prealloc,3,2146.09,59.64,128/128
+qwen25,1,8192,main prealloc + Graph,3,944.23,135.56,128/128
+qwen25,1,8192,shared-read prealloc + Graph,3,775.5,165.06,128/128
+qwen25,1,8192,HF StaticCache,3,3507.35,36.49,128/128
+qwen25,1,8192,HF StaticCache + torch.compile,3,2703.3,47.35,128/128
+qwen25,1,8192,HF DynamicCache (torch.cat),4,2662.46,48.08,128/128
+qwen25,1,8192,"HF prealloc, sliced (code 5001)",4,2392.62,53.5,128/128
+qwen25,1,8192,main prealloc,4,2789.37,45.89,128/128
+qwen25,1,8192,shared-read prealloc,4,2109.22,60.69,128/128
+qwen25,1,8192,main prealloc + Graph,4,938.48,136.39,128/128
+qwen25,1,8192,shared-read prealloc + Graph,4,769.78,166.28,128/128
+qwen25,1,8192,HF StaticCache,4,3490.24,36.67,128/128
+qwen25,1,8192,HF StaticCache + torch.compile,4,2692.95,47.53,128/128
+qwen25,4,32768,HF StaticCache,0,13638.1,37.54,not checked
+qwen25,4,32768,HF StaticCache + torch.compile,0,12231.11,41.86,not checked
+qwen25,4,32768,HF StaticCache,1,13770.4,37.18,not checked
+qwen25,4,32768,HF StaticCache + torch.compile,1,12255.81,41.78,not checked
+qwen25,4,32768,HF StaticCache,2,13699.0,37.37,not checked
+qwen25,4,32768,HF StaticCache + torch.compile,2,12295.89,41.64,not checked
+qwen25,4,32768,HF StaticCache,3,13566.7,37.74,not checked
+qwen25,4,32768,HF StaticCache + torch.compile,3,12445.62,41.14,not checked
+qwen25,4,32768,HF StaticCache,4,13596.27,37.66,not checked
+qwen25,4,32768,HF StaticCache + torch.compile,4,12395.5,41.31,not checked
+qwen25,4,8192,HF DynamicCache (torch.cat),0,3749.42,136.55,512/512
+qwen25,4,8192,"HF prealloc, sliced (code 5001)",0,3694.71,138.58,512/512
+qwen25,4,8192,main prealloc,0,2963.34,172.78,512/512
+qwen25,4,8192,shared-read prealloc,0,2143.66,238.84,512/512
+qwen25,4,8192,main prealloc + Graph,0,1588.06,322.41,512/512
+qwen25,4,8192,shared-read prealloc + Graph,0,958.72,534.04,512/512
+qwen25,4,8192,HF StaticCache,0,4473.9,114.44,512/512
+qwen25,4,8192,HF StaticCache + torch.compile,0,3573.43,143.28,512/512
+qwen25,4,8192,HF DynamicCache (torch.cat),1,3594.11,142.46,512/512
+qwen25,4,8192,"HF prealloc, sliced (code 5001)",1,3489.96,146.71,512/512
+qwen25,4,8192,main prealloc,1,2685.39,190.66,512/512
+qwen25,4,8192,shared-read prealloc,1,2189.27,233.87,512/512
+qwen25,4,8192,main prealloc + Graph,1,1649.4,310.42,512/512
+qwen25,4,8192,shared-read prealloc + Graph,1,974.07,525.63,512/512
+qwen25,4,8192,HF StaticCache,1,4638.75,110.37,512/512
+qwen25,4,8192,HF StaticCache + torch.compile,1,3658.32,139.96,512/512
+qwen25,4,8192,HF DynamicCache (torch.cat),2,3679.11,139.16,512/512
+qwen25,4,8192,"HF prealloc, sliced (code 5001)",2,3591.5,142.56,512/512
+qwen25,4,8192,main prealloc,2,2673.54,191.51,512/512
+qwen25,4,8192,shared-read prealloc,2,2187.61,234.05,512/512
+qwen25,4,8192,main prealloc + Graph,2,1614.34,317.16,512/512
+qwen25,4,8192,shared-read prealloc + Graph,2,958.84,533.98,512/512
+qwen25,4,8192,HF StaticCache,2,4549.62,112.54,512/512
+qwen25,4,8192,HF StaticCache + torch.compile,2,3655.41,140.07,512/512
+qwen25,4,8192,HF DynamicCache (torch.cat),3,3747.57,136.62,512/512
+qwen25,4,8192,"HF prealloc, sliced (code 5001)",3,3591.31,142.57,512/512
+qwen25,4,8192,main prealloc,3,2973.81,172.17,512/512
+qwen25,4,8192,shared-read prealloc,3,2470.11,207.28,512/512
+qwen25,4,8192,main prealloc + Graph,3,1644.17,311.4,512/512
+qwen25,4,8192,shared-read prealloc + Graph,3,958.86,533.97,512/512
+qwen25,4,8192,HF StaticCache,3,4502.3,113.72,512/512
+qwen25,4,8192,HF StaticCache + torch.compile,3,3537.61,144.73,512/512
+qwen25,4,8192,HF DynamicCache (torch.cat),4,3564.79,143.63,512/512
+qwen25,4,8192,"HF prealloc, sliced (code 5001)",4,3473.53,147.4,512/512
+qwen25,4,8192,main prealloc,4,2779.3,184.22,512/512
+qwen25,4,8192,shared-read prealloc,4,1979.16,258.69,512/512
+qwen25,4,8192,main prealloc + Graph,4,1602.94,319.41,512/512
+qwen25,4,8192,shared-read prealloc + Graph,4,944.57,542.05,512/512
+qwen25,4,8192,HF StaticCache,4,4492.55,113.97,512/512
+qwen25,4,8192,HF StaticCache + torch.compile,4,3543.88,144.47,512/512

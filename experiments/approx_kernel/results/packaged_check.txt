@@ -1,0 +1,14 @@
+32768
+  PyTorch Flash (folded)                                  5562 us/step  error 2.17e-04  KL 8.5e-06  top-1 3/3
+  FFD delta=5                                             1707 us/step  error 3.62e-01  KL 1.2e-01  top-1 3/3
+  FFD delta=7                                             1858 us/step  error 2.60e-01  KL 6.4e-02  top-1 3/3
+  PCA64 2-bit (locked version) m=512 N=32                 1365 us/step  error 9.79e-02  KL 7.0e-03  top-1 3/3
+  packaged approx.py, tail 64                             1363 us/step  error 9.79e-02  KL 6.7e-03  top-1 3/3
+  packaged approx.py, tail 127                            1368 us/step  error 7.92e-02  KL 3.2e-03  top-1 3/3
+65536
+  PyTorch Flash (folded)                                 10806 us/step  error 2.17e-04  KL 6.2e-06  top-1 3/3
+  FFD delta=5                                             2781 us/step  error 3.71e-01  KL 4.4e-02  top-1 3/3
+  FFD delta=7                                             3044 us/step  error 2.36e-01  KL 1.9e-02  top-1 3/3
+  PCA64 2-bit (locked version) m=1024 N=64                1953 us/step  error 8.68e-02  KL 4.3e-03  top-1 3/3
+  packaged approx.py, tail 64                             1957 us/step  error 8.68e-02  KL 2.8e-03  top-1 3/3
+  packaged approx.py, tail 127                            1973 us/step  error 7.14e-02  KL 3.2e-03  top-1 3/3

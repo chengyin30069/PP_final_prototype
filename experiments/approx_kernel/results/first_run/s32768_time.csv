@@ -1,0 +1,157 @@
+doc,layer,method,us_median,us_min,us_max,rounds
+text0,0,PyTorch Flash (folded),174.3,174.1,178.1,7
+text0,0,main N=64,654.7,654.4,655.0,7
+text0,0,shared-read (exact),169.0,168.4,169.5,7
+text0,0,S2ANTA-prop S=128,144.7,144.5,145.0,7
+text0,0,S2ANTA-prop S=512,170.5,170.3,170.9,7
+text0,0,S2ANTA-flash S=256,112.7,112.6,113.2,7
+text0,0,S2ANTA-flash S=2048,129.1,129.0,129.2,7
+text0,0,FFD delta=5,150.1,150.0,150.4,7
+text0,0,FFD delta=7,155.1,154.9,155.4,7
+text0,0,FFD delta=10,155.5,155.4,155.5,7
+text0,0,ours 4-bit m=1024,61.1,60.3,61.4,7
+text0,0,ours 4-bit m=4096,72.9,72.6,73.0,7
+text0,0,ours 4-bit m=16384,95.6,95.1,95.8,7
+text1,0,PyTorch Flash (folded),174.4,174.1,174.7,7
+text1,0,main N=64,656.9,656.3,657.1,7
+text1,0,shared-read (exact),171.8,171.7,171.9,7
+text1,0,S2ANTA-prop S=128,142.9,142.8,143.3,7
+text1,0,S2ANTA-prop S=512,165.4,165.3,165.6,7
+text1,0,S2ANTA-flash S=256,112.5,112.4,113.3,7
+text1,0,S2ANTA-flash S=2048,130.5,130.2,133.3,7
+text1,0,FFD delta=5,151.4,151.3,151.6,7
+text1,0,FFD delta=7,155.1,154.9,155.4,7
+text1,0,FFD delta=10,155.5,155.4,155.7,7
+text1,0,ours 4-bit m=1024,61.5,60.4,61.7,7
+text1,0,ours 4-bit m=4096,72.4,71.8,72.5,7
+text1,0,ours 4-bit m=16384,95.8,95.4,96.0,7
+text2,0,PyTorch Flash (folded),174.1,173.7,174.3,7
+text2,0,main N=64,657.0,656.5,657.2,7
+text2,0,shared-read (exact),171.8,171.7,171.9,7
+text2,0,S2ANTA-prop S=128,146.8,146.4,146.9,7
+text2,0,S2ANTA-prop S=512,167.4,166.9,167.6,7
+text2,0,S2ANTA-flash S=256,112.8,112.5,113.1,7
+text2,0,S2ANTA-flash S=2048,129.3,129.1,129.4,7
+text2,0,FFD delta=5,150.1,149.8,150.5,7
+text2,0,FFD delta=7,155.4,155.3,155.5,7
+text2,0,FFD delta=10,155.5,155.3,155.7,7
+text2,0,ours 4-bit m=1024,61.1,60.3,61.5,7
+text2,0,ours 4-bit m=4096,73.4,73.2,73.4,7
+text2,0,ours 4-bit m=16384,97.1,96.6,97.4,7
+text0,10,PyTorch Flash (folded),172.5,172.0,173.1,7
+text0,10,main N=64,657.9,657.5,658.3,7
+text0,10,shared-read (exact),171.7,171.6,171.9,7
+text0,10,S2ANTA-prop S=128,135.3,135.1,135.4,7
+text0,10,S2ANTA-prop S=512,145.5,145.4,145.9,7
+text0,10,S2ANTA-flash S=256,112.3,112.1,112.5,7
+text0,10,S2ANTA-flash S=2048,124.7,124.4,125.0,7
+text0,10,FFD delta=5,70.5,70.3,71.1,7
+text0,10,FFD delta=7,85.7,85.2,85.8,7
+text0,10,FFD delta=10,110.6,110.2,110.7,7
+text0,10,ours 4-bit m=1024,60.9,60.2,61.1,7
+text0,10,ours 4-bit m=4096,67.4,66.9,67.8,7
+text0,10,ours 4-bit m=16384,84.2,83.8,84.6,7
+text1,10,PyTorch Flash (folded),172.8,172.5,173.2,7
+text1,10,main N=64,658.0,657.7,659.2,7
+text1,10,shared-read (exact),171.8,171.6,171.9,7
+text1,10,S2ANTA-prop S=128,133.4,133.1,152.1,7
+text1,10,S2ANTA-prop S=512,139.1,138.7,139.2,7
+text1,10,S2ANTA-flash S=256,112.2,112.1,112.4,7
+text1,10,S2ANTA-flash S=2048,123.1,122.9,123.2,7
+text1,10,FFD delta=5,67.4,67.1,67.5,7
+text1,10,FFD delta=7,80.3,80.2,80.4,7
+text1,10,FFD delta=10,101.5,101.5,101.8,7
+text1,10,ours 4-bit m=1024,60.3,60.1,60.8,7
+text1,10,ours 4-bit m=4096,66.9,66.6,67.0,7
+text1,10,ours 4-bit m=16384,77.8,77.6,78.0,7
+text2,10,PyTorch Flash (folded),173.2,173.0,173.6,7
+text2,10,main N=64,657.7,657.5,659.0,7
+text2,10,shared-read (exact),171.7,171.6,171.9,7
+text2,10,S2ANTA-prop S=128,135.2,135.1,135.3,7
+text2,10,S2ANTA-prop S=512,142.8,142.4,143.1,7
+text2,10,S2ANTA-flash S=256,112.0,111.6,112.3,7
+text2,10,S2ANTA-flash S=2048,124.3,124.1,124.7,7
+text2,10,FFD delta=5,56.6,56.2,57.0,7
+text2,10,FFD delta=7,64.8,64.6,65.3,7
+text2,10,FFD delta=10,91.3,91.2,91.5,7
+text2,10,ours 4-bit m=1024,60.7,60.2,60.9,7
+text2,10,ours 4-bit m=4096,68.4,68.1,68.7,7
+text2,10,ours 4-bit m=16384,86.2,86.0,86.8,7
+text0,21,PyTorch Flash (folded),173.9,173.6,174.4,7
+text0,21,main N=64,659.0,658.6,659.2,7
+text0,21,shared-read (exact),171.6,171.5,171.8,7
+text0,21,S2ANTA-prop S=128,136.7,136.4,137.1,7
+text0,21,S2ANTA-prop S=512,145.4,145.3,145.8,7
+text0,21,S2ANTA-flash S=256,112.4,112.2,112.6,7
+text0,21,S2ANTA-flash S=2048,126.1,126.0,127.2,7
+text0,21,FFD delta=5,55.1,55.0,57.6,7
+text0,21,FFD delta=7,59.1,59.0,59.2,7
+text0,21,FFD delta=10,77.0,76.8,77.2,7
+text0,21,ours 4-bit m=1024,60.5,60.2,61.1,7
+text0,21,ours 4-bit m=4096,69.4,69.0,69.9,7
+text0,21,ours 4-bit m=16384,88.3,88.1,88.5,7
+text1,21,PyTorch Flash (folded),173.3,173.0,173.5,7
+text1,21,main N=64,659.1,658.8,659.8,7
+text1,21,shared-read (exact),171.7,171.5,171.7,7
+text1,21,S2ANTA-prop S=128,133.1,133.0,133.4,7
+text1,21,S2ANTA-prop S=512,139.7,139.5,139.9,7
+text1,21,S2ANTA-flash S=256,112.7,112.5,113.0,7
+text1,21,S2ANTA-flash S=2048,124.3,124.3,124.8,7
+text1,21,FFD delta=5,51.1,51.0,51.2,7
+text1,21,FFD delta=7,54.7,54.6,54.8,7
+text1,21,FFD delta=10,59.1,58.9,59.2,7
+text1,21,ours 4-bit m=1024,60.7,60.2,60.9,7
+text1,21,ours 4-bit m=4096,69.1,68.9,69.3,7
+text1,21,ours 4-bit m=16384,83.7,83.6,83.9,7
+text2,21,PyTorch Flash (folded),174.3,174.0,174.5,7
+text2,21,main N=64,658.6,658.5,659.2,7
+text2,21,shared-read (exact),171.7,171.7,171.9,7
+text2,21,S2ANTA-prop S=128,134.9,134.7,135.0,7
+text2,21,S2ANTA-prop S=512,141.4,141.1,141.7,7
+text2,21,S2ANTA-flash S=256,112.7,112.2,113.0,7
+text2,21,S2ANTA-flash S=2048,126.8,126.2,127.2,7
+text2,21,FFD delta=5,53.1,53.0,53.3,7
+text2,21,FFD delta=7,54.6,54.2,54.7,7
+text2,21,FFD delta=10,59.2,59.2,59.4,7
+text2,21,ours 4-bit m=1024,61.0,60.5,61.3,7
+text2,21,ours 4-bit m=4096,71.3,71.1,71.5,7
+text2,21,ours 4-bit m=16384,95.2,94.9,95.3,7
+text0,31,PyTorch Flash (folded),172.5,172.1,172.7,7
+text0,31,main N=64,658.8,658.4,659.2,7
+text0,31,shared-read (exact),171.5,171.4,171.6,7
+text0,31,S2ANTA-prop S=128,137.2,137.0,137.3,7
+text0,31,S2ANTA-prop S=512,147.4,147.3,178.4,7
+text0,31,S2ANTA-flash S=256,113.1,112.8,113.4,7
+text0,31,S2ANTA-flash S=2048,129.3,128.9,129.6,7
+text0,31,FFD delta=5,64.0,63.7,64.3,7
+text0,31,FFD delta=7,65.7,65.5,65.8,7
+text0,31,FFD delta=10,77.9,77.8,78.3,7
+text0,31,ours 4-bit m=1024,61.1,60.8,61.4,7
+text0,31,ours 4-bit m=4096,71.2,70.9,71.2,7
+text0,31,ours 4-bit m=16384,92.5,92.3,93.0,7
+text1,31,PyTorch Flash (folded),173.9,173.6,174.0,7
+text1,31,main N=64,659.0,658.4,659.5,7
+text1,31,shared-read (exact),171.4,171.0,171.5,7
+text1,31,S2ANTA-prop S=128,136.6,136.2,136.7,7
+text1,31,S2ANTA-prop S=512,143.3,143.2,143.7,7
+text1,31,S2ANTA-flash S=256,112.6,112.5,113.2,7
+text1,31,S2ANTA-flash S=2048,128.3,128.1,128.4,7
+text1,31,FFD delta=5,63.6,63.5,68.5,7
+text1,31,FFD delta=7,67.2,66.9,272.9,7
+text1,31,FFD delta=10,76.3,76.1,76.6,7
+text1,31,ours 4-bit m=1024,60.7,60.3,60.9,7
+text1,31,ours 4-bit m=4096,70.8,70.4,71.1,7
+text1,31,ours 4-bit m=16384,89.1,88.9,89.4,7
+text2,31,PyTorch Flash (folded),174.0,173.6,174.4,7
+text2,31,main N=64,658.9,658.2,659.3,7
+text2,31,shared-read (exact),171.5,171.3,171.8,7
+text2,31,S2ANTA-prop S=128,139.4,139.1,139.7,7
+text2,31,S2ANTA-prop S=512,149.8,149.5,149.9,7
+text2,31,S2ANTA-flash S=256,112.7,112.5,112.9,7
+text2,31,S2ANTA-flash S=2048,129.7,129.5,130.1,7
+text2,31,FFD delta=5,67.3,67.2,67.5,7
+text2,31,FFD delta=7,75.6,74.8,76.0,7
+text2,31,FFD delta=10,83.8,83.7,83.9,7
+text2,31,ours 4-bit m=1024,60.6,60.4,61.0,7
+text2,31,ours 4-bit m=4096,71.1,71.0,71.3,7
+text2,31,ours 4-bit m=16384,93.9,93.4,94.0,7
